@@ -128,7 +128,7 @@ describe('seed', () => {
     try {
       await runMigrations(other.url)
       const o = postgres(other.url, { max: 1, onnotice: () => {} })
-      await o.unsafe(`ALTER DATABASE "${new URL(other.url).pathname.slice(1)}" RESET abms.environment`)
+      await o.unsafe(`COMMENT ON DATABASE "${new URL(other.url).pathname.slice(1)}" IS NULL`)
       await o.end()
       await expect(seed(other.url)).rejects.toThrow(/isn't marked as development or preview/)
     } finally {
@@ -142,7 +142,7 @@ describe('seed', () => {
       await runMigrations(other.url)
       const o = postgres(other.url, { max: 1, onnotice: () => {} })
       const dbName = new URL(other.url).pathname.slice(1)
-      await o.unsafe(`ALTER DATABASE "${dbName}" SET abms.environment = 'production'`)
+      await o.unsafe(`COMMENT ON DATABASE "${dbName}" IS 'abms.environment=production'`)
       await o.end()
       await expect(seed(other.url)).rejects.toThrow(/marked 'production'/)
       const check = postgres(other.url, { max: 1, onnotice: () => {} })

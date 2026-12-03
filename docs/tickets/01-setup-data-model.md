@@ -32,7 +32,7 @@ A different model reviewed the first version (different-model review, §10), the
 | 1 | Migration check never failed (drizzle-kit breaks on an absolute `--out` and still exits 0) | **Fixed.** Relative scratch folder; output checked; a test proves it fails on drift. |
 | 2 | Scripts did nothing when the path had a space | **Fixed.** `pathToFileURL` / `fileURLToPath`; test runs from `my repo/`. |
 | 3 | `.env` not read by the scripts | **Fixed.** `tsx --env-file-if-exists=.env`; `drizzle.config.ts` loads it too. |
-| 4 | Seed could reach production from a laptop | **Fixed.** Runs only on a DB explicitly marked `abms.environment` = `development` or `preview` (allow-list, so a new unmarked production DB is refused), and refuses any DB holding non-sample people. Tested. |
+| 4 | Seed could reach production from a laptop | **Fixed.** Runs only on a DB whose comment marks it `abms.environment=development` or `preview` (allow-list, so a new unmarked production DB is refused), and refuses any DB holding non-sample people. Tested. |
 | 5 | Re-seed restored revoked roles and cleared managers | **Fixed.** Managers and roles only set for people added in that run. Tested. |
 | 6 | Revoking a role needed `DELETE` | **Fixed.** Role history columns (above). |
 | 13 | Health check hit the DB on every request; log lacked the error code | **Fixed.** 5-second cache; nested error code logged; connect timeout 5 s to match. |

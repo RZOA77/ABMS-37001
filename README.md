@@ -47,7 +47,7 @@ The seed runs only on a database marked as development or preview. Mark yours on
 (the production database is never marked, so the seed can't run there):
 
 ```sql
-ALTER DATABASE abms_dev SET abms.environment = 'development';
+COMMENT ON DATABASE abms_dev IS 'abms.environment=development';
 ```
 
 If you ran an earlier version of ticket 01 locally, drop and recreate your dev database:

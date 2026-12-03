@@ -20,7 +20,7 @@ export async function createTestDatabase() {
   const admin = postgres(adminUrl(), { max: 1, onnotice: () => {} })
   await admin.unsafe(`CREATE DATABASE "${name}"`)
   // Test databases count as development, so the seed may run on them.
-  await admin.unsafe(`ALTER DATABASE "${name}" SET abms.environment = 'development'`)
+  await admin.unsafe(`COMMENT ON DATABASE "${name}" IS 'abms.environment=development'`)
   await admin.end()
   const url = withDatabase(adminUrl(), name)
   return {

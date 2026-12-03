@@ -4,8 +4,9 @@
 //  1. Needs ABMS_ALLOW_SEED=1.
 //  2. Refuses when VERCEL_ENV or NODE_ENV is "production".
 //  3. Runs only on a database explicitly marked as development or preview:
-//       ALTER DATABASE <db> SET abms.environment = 'development';   -- or 'preview'
-//     An unmarked database (a brand-new production one, say) is refused.
+//       COMMENT ON DATABASE <db> IS 'abms.environment=development';   -- or preview
+//     An unmarked database (a brand-new production one, say) is refused. A database
+//     comment is used because Neon doesn't let non-superusers set custom parameters.
 //  4. Refuses a database that already holds anyone who isn't a sample person.
 //
 // Safe to re-run: it only adds sample people who are missing. Managers and roles are set
@@ -38,14 +39,15 @@ export async function seed(url: string) {
   const emails = seedUsers.map((u) => u.email)
   try {
     await db.transaction(async (tx) => {
-      const [{ environment }] = await tx.execute<{ environment: string | null }>(
-        dsql`select current_setting('abms.environment', true) as environment`,
+      const [{ comment }] = await tx.execute<{ comment: string | null }>(
+        dsql`select shobj_description(oid, 'pg_database') as comment from pg_database where datname = current_database()`,
       )
+      const environment = /(?:^|\s)abms\.environment=([a-z]+)(?:\s|$)/.exec(comment ?? '')?.[1] ?? null
       if (environment !== 'development' && environment !== 'preview') {
         throw new SeedRefused(
           environment
             ? `Refusing to seed: this database is marked '${environment}', not development or preview.`
-            : "Refusing to seed: this database isn't marked as development or preview. Run: ALTER DATABASE <name> SET abms.environment = 'development';",
+            : "Refusing to seed: this database isn't marked as development or preview. Run: COMMENT ON DATABASE <name> IS 'abms.environment=development';",
         )
       }
       const [{ others }] = await tx
