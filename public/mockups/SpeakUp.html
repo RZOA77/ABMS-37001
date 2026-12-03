@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ABMS · Speak up</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1C2430;background:#FBFAF7}
+a{color:#1F4F46}a:hover{color:#123A33}
+input,select,textarea,button{font:inherit}
+.card{background:#FFF;border:1px solid #E4E0D8;border-radius:12px;padding:24px 28px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:8px;background:#1F4F46;color:#FFF;text-decoration:none;font-weight:600;font-size:15px}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #BDB7AC;border-radius:8px;background:#FFF;font-weight:400;color:#1C2430;box-sizing:border-box;width:100%}
+.hint{font-weight:400;color:#5E6570;font-size:13px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:14px;border:1px solid #D6D1C7;border-radius:8px;font-size:14px;line-height:1.4}
+</style>
+</head>
+<body>
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 16px;background:#FFF4DB;color:#6B4500;font:600 12px Inter,system-ui,sans-serif;border-bottom:1px solid #EFD18B">
+<span>Mockup 03 Speak-up form (anonymous)</span><a href="index.html" style="color:#6B4500">All mockups</a>
+</div>
+<div style="min-height:1100px">
+<header style="max-width:760px;margin:0 auto;padding:28px 20px 8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<div style="font-weight:700;font-size:15px">[Organisation name] · Speak up</div>
+<a href="CheckReport.html" style="font-size:14px;font-weight:600">Already reported? Check status</a>
+</header>
+<main style="max-width:760px;margin:0 auto;padding:12px 20px 48px;display:flex;flex-direction:column;gap:20px">
+<div>
+<h1 style="margin:0;font-size:30px;font-weight:700;letter-spacing:-.01em">Raise a concern</h1>
+<p style="margin:8px 0 0;color:#5E6570;font-size:15px;line-height:1.55">Tell us about bribery, corruption or anything that doesn't feel right. A trained investigator will read it. Retaliation against anyone who speaks up in good faith is not tolerated.</p>
+</div>
+<div style="display:flex;gap:14px;padding:16px 18px;border-radius:10px;background:#EAF3F0;font-size:14px;line-height:1.5">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F4F46" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"></path></svg>
+<div><strong>What stays private:</strong> we don't record your IP address, device or location. If you want to stay anonymous, don't put your name in the description or attachments.</div>
+</div>
+<form class="card" style="display:flex;flex-direction:column;gap:18px">
+<label class="f">What is it about?
+<select class="i"><option>Choose one</option><option>Bribe offered, asked for or paid</option><option>Gift, hospitality or donation</option><option>Conflict of interest</option><option>Supplier, agent or other third party</option><option>Something else</option></select></label>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<label class="f">When did it happen? <span class="hint">Roughly is fine</span><input class="i" type="text" placeholder="e.g. mid-November 2026"></label>
+<label class="f">Where? <span class="hint">Department, site or project</span><input class="i" type="text" placeholder="e.g. Procurement, Shah Alam"></label>
+</div>
+<label class="f">What happened? <span class="hint">Who, what, when, how you know. The more detail, the more we can do.</span><textarea class="i" rows="6" style="resize:vertical"></textarea></label>
+<label class="f">Evidence <span class="hint">Optional. Photos and documents can contain your name or location — check before uploading.</span><input class="i" type="file" style="padding:9px 12px"></label>
+<fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
+<legend style="font-size:14px;font-weight:600;margin-bottom:8px">How should we handle your identity?</legend>
+<label class="opt"><input type="radio" name="id" checked style="margin-top:3px"><span><strong>Stay anonymous</strong><br><span class="hint">You'll get a reference code and passphrase to follow up.</span></span></label>
+<label class="opt"><input type="radio" name="id" style="margin-top:3px"><span><strong>Share my name with the investigator only</strong><br><span class="hint">Only the assigned investigator can see it. Not your manager, not HR.</span></span></label>
+</fieldset>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid #ECE8E0;padding-top:18px">
+<span class="hint">If someone is in immediate danger, call 999.</span>
+<a class="btn" href="ReportSubmitted.html">Submit concern</a>
+</div>
+</form>
+</main>
+</div>
+</body>
+</html>

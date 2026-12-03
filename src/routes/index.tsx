@@ -76,6 +76,7 @@ function Tour() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Link className="btn" to="/home">Open the app</Link>
           <Link className="btn2" to="/speak-up">Try Speak up</Link>
+          <a className="btn2" href="/mockups/index.html">See the design mockups</a>
         </div>
         <div className="grid2" style={{ alignItems: 'start' }}>
           {GROUPS.map((g) => (
