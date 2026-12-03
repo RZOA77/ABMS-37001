@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Home (compliance officer)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pend{background:#FEF3C7;color:#8A3B0B}.no{background:#FEE2E2;color:#8B1A1A}.note{background:#E0E7FF;color:#312E81}.gray{background:#E9EDF1;color:#3C4757}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+.k{font-size:32px;font-weight:700;margin-top:6px}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:980px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="compliance" active="home" hint-size="100%,980px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+<div><h1 class="h">Good afternoon, Priya</h1><p class="sub">Five items need a decision from compliance.</p></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Public-official reviews</div><div class="k">1</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">New cases to assign</div><div class="k">1</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Outcomes to approve</div><div class="k">1</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Risk reviews overdue</div><div class="k" style="color:#8B1A1A">2</div></div>
+</div>
+<section class="card" style="padding:0">
+<div style="padding:18px 24px 6px"><h2 style="margin:0;font-size:17px">Needs your action</h2><p class="sub">Oldest first. Case items show the reference only; case content opens on the case screens.</p></div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>Type</th><th>Item</th><th>Waiting since</th><th>Why it's here</th><th></th></tr></thead>
+<tbody>
+<tr><td><span class="b no">Risk review</span></td><td>R-01 Kickbacks in supplier selection<div class="m" style="font-size:13px">Owner: Aisyah Rahman</div></td><td>15 Nov 2026</td><td>Review date passed</td><td><a href="RiskDetail.dc.html" style="font-weight:600">Open</a></td></tr>
+<tr><td><span class="b pend">Declaration</span></td><td>Lunch with agency officers · RM 220.00<div class="m" style="font-size:13px">Nurul Huda · Business development</div></td><td>21 Nov 2026</td><td>Public official involved</td><td><a href="ComplianceReview.dc.html" style="font-weight:600">Review</a></td></tr>
+<tr><td><span class="b no">Risk review</span></td><td>R-04 Excessive hospitality to win contracts<div class="m" style="font-size:13px">Owner: Nurul Huda</div></td><td>30 Nov 2026</td><td>Review date passed</td><td><a href="RiskDetail.dc.html" style="font-weight:600">Open</a></td></tr>
+<tr><td><span class="b note">Case</span></td><td style="font-family:ui-monospace,monospace">SU-6MN1-8ZKD</td><td>1 Dec 2026</td><td>Outcome proposed by Hafiz Ismail</td><td><a href="OutcomeApproval.dc.html" style="font-weight:600">Approve</a></td></tr>
+<tr><td><span class="b note">Case</span></td><td style="font-family:ui-monospace,monospace">SU-9PL2-4HTR</td><td>2 Dec 2026</td><td>New, no investigator yet</td><td><a href="CaseList.dc.html" style="font-weight:600">Assign</a></td></tr>
+<tr><td><span class="b gray">Third party</span></td><td>Borneo Permit Services<div class="m" style="font-size:13px">Agent · high risk</div></td><td>2 Dec 2026</td><td>Due diligence in progress (4 of 7 checks)</td><td><a href="ThirdPartyDetail.dc.html" style="font-weight:600">Open</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<section class="card" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+<h2 style="margin:0;font-size:17px">ABC Policy v3.0 acknowledgements</h2>
+<div style="font-size:14px"><strong>148 of 240 staff</strong> <span class="m">· 62% · due 31 Dec 2026</span></div>
+<div style="width:100%;height:10px;border-radius:999px;background:#E9EDF1;overflow:hidden"><div style="width:62%;height:100%;background:#12355B"></div></div>
+<a class="btn2" href="PolicyManagement.dc.html">See who hasn't acknowledged</a>
+</section>
+<section class="card" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+<h2 style="margin:0;font-size:17px">Evidence pack</h2>
+<p class="m" style="margin:0;font-size:14px;line-height:1.5">Last export: Q3 2026, on 2 Oct 2026. Q4 2026 ends on 31 Dec 2026.</p>
+<a class="btn2" href="EvidencePack.dc.html">Go to evidence pack</a>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

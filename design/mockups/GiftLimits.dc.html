@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Gift limits and approval rules</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,textarea,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0;cursor:pointer}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:10px 12px;border-bottom:1px solid #EEF1F4;vertical-align:middle}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:8px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.rm{display:flex;align-items:center;gap:6px;max-width:170px}.rm span{color:#5B6676;font-weight:600}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px;line-height:1.5}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1040px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="compliance" active="limits" hint-size="100%,1040px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<div><h1 class="h">Gift limits and approval rules</h1><p class="sub">These come from the Gifts, Hospitality and Donations Procedure. A change applies to new declarations only; every declaration keeps the limit that applied when it was made.</p></div>
+<form class="card" style="padding:0">
+<div style="padding:18px 24px 6px"><h2 style="margin:0;font-size:17px">Limits per item</h2><p class="sub">At or below the limit: noted, no approval. Above it: goes to the approver shown.</p></div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>What</th><th>Given or received</th><th>Limit</th><th>Above the limit, goes to</th></tr></thead>
+<tbody>
+<tr><td>Gift</td><td>Received</td><td><label class="rm"><span>RM</span><input class="i" value="300.00" aria-label="Gift received limit in RM"></label></td><td>Line manager</td></tr>
+<tr><td>Gift</td><td>Given</td><td><label class="rm"><span>RM</span><input class="i" value="300.00" aria-label="Gift given limit in RM"></label></td><td>Line manager</td></tr>
+<tr><td>Hospitality</td><td>Received</td><td><label class="rm"><span>RM</span><input class="i" value="300.00" aria-label="Hospitality received limit in RM"></label></td><td>Line manager</td></tr>
+<tr><td>Hospitality</td><td>Given</td><td><label class="rm"><span>RM</span><input class="i" value="300.00" aria-label="Hospitality given limit in RM"></label></td><td>Line manager</td></tr>
+<tr><td>Donation or sponsorship</td><td>Given</td><td><label class="rm"><span>RM</span><input class="i" value="0.00" aria-label="Donation limit in RM"></label></td><td>Line manager, then top management</td></tr>
+</tbody>
+</table>
+</div>
+</form>
+<section class="card" style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font-size:17px">Rules that override the limits</h2>
+<ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5">
+<li><strong>Public official involved:</strong> always goes to compliance, whatever the value. <span class="m">(Fixed. Can't be switched off.)</span></li>
+<li><strong>No line manager set:</strong> goes to compliance.</li>
+<li><strong>Above RM <input class="i" value="2,000.00" aria-label="Second-tier amount in RM" style="display:inline-block;width:110px;min-height:36px;padding:4px 8px"></strong>: needs top management as well as the line manager. <span class="m">[Confirm from your policy]</span></li>
+<li><strong>Cash or cash equivalents</strong> (vouchers, gift cards): never acceptable. The form tells staff to refuse them. <span class="m">(Fixed.)</span></li>
+<li><strong>Nobody decides their own declaration.</strong> <span class="m">(Fixed.)</span></li>
+</ul>
+</section>
+<section class="card" style="display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font-size:17px">Save as a new version</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<label class="f">Policy version these limits come from<select class="i"><option>Gifts, Hospitality and Donations Procedure v2.1</option></select></label>
+<label class="f">Applies from<input class="i" type="date"></label>
+</div>
+<label class="f">Reason for the change <span class="m" style="font-weight:400;font-size:13px">Required. Shown in the audit log.</span><textarea class="i" rows="2" style="resize:vertical"></textarea></label>
+<div><button class="btn" type="button">Save new version</button></div>
+</section>
+<p class="m" style="margin:0;font-size:13px">Current version set by Priya Nair on 1 Jul 2026 from Procedure v2.1. <a href="AuditLog.dc.html">See earlier versions in the audit log</a>.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

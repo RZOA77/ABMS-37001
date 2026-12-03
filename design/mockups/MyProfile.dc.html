@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · My profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0;cursor:pointer}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.gray{background:#E9EDF1;color:#3C4757}.ok{background:#DCFCE7;color:#14532D}
+.dl{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px 16px;margin:0;font-size:14px}.dl dt{color:#5B6676;font-weight:600}.dl dd{margin:0}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:900px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="staff" active="profile" hint-size="100%,900px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<div><h1 class="h">My profile</h1><p class="sub">Your account details and sign-in settings.</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<div style="flex:999 1 420px;display:flex;flex-direction:column;gap:20px;min-width:0">
+<section class="card" style="padding:24px 28px">
+<h2 style="margin:0 0 14px;font-size:16px">Details</h2>
+<dl class="dl">
+<dt>Name</dt><dd>Aisyah Rahman</dd>
+<dt>Work email</dt><dd>aisyah.rahman@company.com.my</dd>
+<dt>Department</dt><dd>Procurement</dd>
+<dt>Line manager</dt><dd>Daniel Tan</dd>
+<dt>Roles</dt><dd><span class="b gray">Staff</span></dd>
+</dl>
+<p class="m" style="margin:16px 0 0;font-size:13px">Something wrong? Ask your administrator to change it. Your manager decides your declarations above the limit, so it matters that this is right.</p>
+</section>
+<form class="card" style="padding:24px 28px;display:flex;flex-direction:column;gap:16px">
+<div><h2 style="margin:0;font-size:16px">Change password</h2><p class="sub">At least 12 characters. A short phrase is easier to remember.</p></div>
+<label class="f">Current password<input class="i" type="password" autocomplete="current-password"></label>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<label class="f">New password<input class="i" type="password" autocomplete="new-password"></label>
+<label class="f">Confirm new password<input class="i" type="password" autocomplete="new-password"></label>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span class="m" style="font-size:13px">You'll be signed out of other devices.</span><button class="btn" type="button">Save new password</button></div>
+</form>
+</div>
+<aside style="flex:1 1 300px;display:flex;flex-direction:column;gap:16px">
+<section class="card" style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:15px">Two-step sign-in</h2>
+<div style="display:flex;gap:8px;align-items:center"><span class="b ok">On</span><span style="font-size:14px">Authenticator app</span></div>
+<a class="btn2" href="#">Change method</a>
+</section>
+<section class="card" style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:15px">Where you're signed in</h2>
+<div style="font-size:14px"><strong>This browser</strong><div class="m" style="font-size:13px">Signed in 3 Dec 2026, 08:41</div></div>
+<div style="font-size:14px"><strong>Phone browser</strong><div class="m" style="font-size:13px">Last active 2 Dec 2026, 19:10</div></div>
+<a class="btn2" href="#">Sign out other devices</a>
+</section>
+<section class="card" style="font-size:14px;line-height:1.5">
+<h2 style="margin:0 0 6px;font-size:15px">Your personal data</h2>
+<span class="m">ABMS keeps your declarations and acknowledgements as compliance records. To ask for a copy of your data, contact Priya Nair, compliance officer.</span>
+</section>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

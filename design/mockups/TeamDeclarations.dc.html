@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Team declarations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+select,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pend{background:#FEF3C7;color:#8A3B0B}.ok{background:#DCFCE7;color:#14532D}.no{background:#FEE2E2;color:#8B1A1A}.note{background:#E0E7FF;color:#312E81}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:820px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.tab{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;color:#3C4757}
+.tab.on{background:#12355B;color:#FFF}
+.i{min-height:44px;padding:8px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;color:#14202E}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:880px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="manager" active="register" hint-size="100%,880px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<div><h1 class="h">Team declarations</h1><p class="sub">Declarations from the 6 people who report to you. Your own are in My declarations.</p></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+<nav aria-label="Filter by status" style="display:flex;gap:4px;flex-wrap:wrap">
+<a class="tab on" href="#" aria-current="page">Waiting for you · 2</a>
+<a class="tab" href="#">Decided</a>
+<a class="tab" href="#">Below limit</a>
+<a class="tab" href="#">All</a>
+</nav>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<select class="i" aria-label="Person"><option>Everyone in my team</option><option>Aisyah Rahman</option><option>Kumar Selvam</option></select>
+<select class="i" aria-label="Period"><option>This year</option><option>This quarter</option><option>Last year</option></select>
+</div>
+</div>
+<section class="card" style="padding:0">
+<div style="overflow-x:auto;padding:4px 12px 8px">
+<table class="t">
+<thead><tr><th>Declarant</th><th>What</th><th>Counterparty</th><th>Value</th><th>Date</th><th>Status</th><th></th></tr></thead>
+<tbody>
+<tr><td>Aisyah Rahman</td><td>Dinner hosted by supplier<div class="m" style="font-size:13px">Hospitality · received</div></td><td>Example Logistics Sdn Bhd</td><td>RM 480.00</td><td>28 Nov 2026</td><td><span class="b pend">Pending</span><div class="m" style="font-size:13px;margin-top:4px">5 days</div></td><td><a href="DeclarationDetail.dc.html" style="font-weight:600">Review</a></td></tr>
+<tr><td>Kumar Selvam</td><td>Festive hamper<div class="m" style="font-size:13px">Gift · received</div></td><td>Contoh Engineering Sdn Bhd</td><td>RM 350.00</td><td>26 Nov 2026</td><td><span class="b pend">Pending</span><div class="m" style="font-size:13px;margin-top:4px">7 days</div></td><td><a href="DeclarationDetail.dc.html" style="font-weight:600">Review</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="card" style="padding:0">
+<div style="padding:18px 24px 6px"><h2 style="margin:0;font-size:17px">Recently decided by you</h2></div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>Declarant</th><th>What</th><th>Value</th><th>Decision</th><th>Your note</th><th></th></tr></thead>
+<tbody>
+<tr><td>Aisyah Rahman</td><td>Concert tickets (2)<div class="m" style="font-size:13px">Gift · received · Sample Trading Sdn Bhd</div></td><td>RM 900.00</td><td><span class="b no">Rejected</span><div class="m" style="font-size:13px;margin-top:4px">20 Sep 2026</div></td><td>"Over limit. Please return."</td><td><a href="DeclarationDetail.dc.html" style="font-weight:600">View</a></td></tr>
+<tr><td>Aisyah Rahman</td><td>Sponsorship of community fun run<div class="m" style="font-size:13px">Donation · given · [Community association]</div></td><td>RM 1,000.00</td><td><span class="b ok">Approved</span><div class="m" style="font-size:13px;margin-top:4px">7 Aug 2026</div></td><td>"Approved under the CSR budget."</td><td><a href="DeclarationDetail.dc.html" style="font-weight:600">View</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<p class="m" style="margin:0;font-size:13px">Anything involving a public official goes to compliance, not to you. If you are away, pending items stay with you; ask compliance to reassign them.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

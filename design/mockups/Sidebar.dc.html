@@ -27,7 +27,7 @@ body{margin:0}
 <div style="margin-top:auto;border-top:1px solid #24496D;padding:16px 8px 0;display:flex;flex-direction:column;gap:4px">
 <div style="font-weight:600;font-size:14px;color:#FFFFFF">{{userName}}</div>
 <div style="font-size:12px;color:#B7C6D6">{{roleLabel}}</div>
-<a href="SignIn.dc.html" style="margin-top:8px;font-size:13px;color:#C9D6E3">Sign out</a>
+<div style="margin-top:8px;display:flex;gap:16px;font-size:13px"><a href="MyProfile.dc.html" style="color:#C9D6E3">My profile</a><a href="SignIn.dc.html" style="color:#C9D6E3">Sign out</a></div>
 </div>
 </div>
 </x-dc>
@@ -36,10 +36,11 @@ class Component extends DCLogic {
   renderVals() {
     const role = this.props.role ?? 'compliance';
     const active = this.props.active ?? 'home';
+    const homes = { staff: 'HomeStaff.dc.html', manager: 'Main.dc.html', compliance: 'HomeCompliance.dc.html', investigator: 'HomeInvestigator.dc.html', admin: 'HomeAdmin.dc.html' };
     const all = [
-      { k: 'home', l: 'Home', h: 'Main.dc.html', r: '*' },
+      { k: 'home', l: 'Home', h: homes[role] || 'Main.dc.html', r: 'staff manager compliance investigator admin' },
       { k: 'mydecl', l: 'My declarations', h: 'MyDeclarations.dc.html', r: 'staff manager compliance investigator management' },
-      { k: 'register', l: role === 'manager' ? 'Team declarations' : 'Declarations register', h: 'DeclarationRegister.dc.html', r: 'manager compliance' },
+      { k: 'register', l: role === 'manager' ? 'Team declarations' : 'Declarations register', h: role === 'manager' ? 'TeamDeclarations.dc.html' : 'DeclarationRegister.dc.html', r: 'manager compliance' },
       { k: 'risks', l: 'Risk register', h: 'RiskRegister.dc.html', r: 'compliance management' },
       { k: 'thirdparties', l: 'Third parties', h: 'ThirdParties.dc.html', r: 'compliance' },
       { k: 'cases', l: 'Cases', h: 'CaseList.dc.html', r: 'compliance investigator' },
@@ -47,7 +48,9 @@ class Component extends DCLogic {
       { k: 'evidence', l: 'Evidence pack', h: 'EvidencePack.dc.html', r: 'compliance management' },
       { k: 'policies', l: 'Policies', h: 'Policies.dc.html', r: '*' },
       { k: 'policyadmin', l: 'Policy management', h: 'PolicyManagement.dc.html', r: 'compliance' },
-      { k: 'users', l: 'Users', h: 'Users.dc.html', r: 'admin compliance' }
+      { k: 'limits', l: 'Gift limits', h: 'GiftLimits.dc.html', r: 'compliance' },
+      { k: 'users', l: 'Users', h: 'Users.dc.html', r: 'admin compliance' },
+      { k: 'audit', l: 'Audit log', h: 'AuditLog.dc.html', r: 'compliance admin' }
     ];
     const items = all
       .filter((i) => i.r === '*' || i.r.split(' ').includes(role))

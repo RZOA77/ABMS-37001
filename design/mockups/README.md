@@ -1,6 +1,6 @@
 # ABMS screen mockups
 
-Source files for the 24 screen mockups, exported from the Claude design canvas
+Source files for the 41 screen mockups, exported from the Claude design canvas
 "ABMS screen mockups" (https://claude.ai/artifact/8m3TXtX1UbePF9MTAU45Bc).
 The canvas is the place to view and edit them; this folder is the versioned copy.
 
@@ -34,6 +34,25 @@ The canvas is the place to view and edit them; this folder is the versioned copy
 | 22 | PolicyManagement | Policy management | Compliance officer |
 | 23 | Users | Users | Administrator |
 | 24 | UserDetail | User detail | Administrator |
+| 25 | HomeStaff | Home | Staff |
+| 26 | HomeCompliance | Home: compliance to-do list | Compliance officer |
+| 27 | HomeInvestigator | Home: my cases | Investigator |
+| 28 | HomeAdmin | Home: accounts | Administrator |
+| 29 | TeamDeclarations | Team declarations (direct reports only) | Line manager |
+| 30 | MyDeclarationDetail | My declaration (read-only, follow-up note) | Staff |
+| 31 | ComplianceReview | Compliance review of a public-official declaration | Compliance officer |
+| 32 | NewRisk | New risk (live likelihood × impact rating) | Compliance officer |
+| 33 | NewThirdParty | New third party (red-flag questions, duplicate check) | Compliance officer |
+| 34 | OutcomeApproval | Approve case outcome (summary only, no reporter words or identity) | Compliance officer |
+| 35 | GiftLimits | Gift limits and approval rules | Compliance officer |
+| 36 | InviteUser | Invite user | Administrator |
+| 37 | CsvImport | CSV import with row-by-row checks | Administrator, compliance officer |
+| 38 | AcceptInvite | Accept invite: set password and two-step sign-in | New user |
+| 39 | MyProfile | My profile | Everyone signed in |
+| 40 | AuditLog | Audit log | Compliance officer, administrator |
+| 41 | ErrorStates | Not found, error with reference, too many tries, signed out, empty state | Everyone |
+
+Top management has no separate Home: their sidebar opens on the Management dashboard.
 
 All names, companies and figures in the mockups are invented sample data.
 The files use the design canvas's own format, so they open properly only in the canvas.
