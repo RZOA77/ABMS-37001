@@ -20,8 +20,37 @@ Real features are wired in ticket by ticket, following the build order in `ARCHI
 
 ```bash
 npm install
+cp .env.example .env   # then fill in DATABASE_URL
+npm run db:migrate
+ABMS_ALLOW_SEED=1 npm run db:seed   # sample people from the mockups
 npm run dev   # http://localhost:3000
 ```
+
+`GET /api/health` returns `{"status":"ok"}` when the app can reach the database.
+
+## Database
+
+Postgres (Neon in Singapore) through Drizzle. The schema lives in `src/server/db/schema.ts`;
+only files under `src/server/` may open a connection.
+
+| Command | What it does |
+|---|---|
+| `npm run db:generate` | Writes a new SQL migration in `drizzle/` from changes to `schema.ts`. Read the SQL before committing it. |
+| `npm run db:migrate` | Applies pending migrations to `DATABASE_URL`. |
+| `npm run db:seed` | Loads the sample people. Needs `ABMS_ALLOW_SEED=1`; refuses on production. Safe to re-run: never overwrites. |
+| `npm run db:check` | Fails if `schema.ts` has changes with no migration. Runs in CI. |
+
+Never use `drizzle-kit push`. Neon branches: `production` for the live app only,
+`dev` for local work and Vercel previews.
+
+## Tests
+
+```bash
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres npm test
+```
+
+Tests run against a real Postgres: each test file creates its own database and drops it after.
+CI (`.github/workflows/ci.yml`) runs build, type check, migration check and tests on every pull request.
 
 ## Deploy
 
