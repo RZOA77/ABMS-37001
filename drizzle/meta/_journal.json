@@ -8,6 +8,20 @@
       "when": 1796300083215,
       "tag": "0000_init_people_and_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796301453212,
+      "tag": "0001_audit_events_and_no_self_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796301453976,
+      "tag": "0002_app_role_grants_and_triggers",
+      "breakpoints": true
     }
   ]
 }

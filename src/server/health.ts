@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
-import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { db } from './db/client'
+import { describeError, newReference } from './errors'
 
 export type HealthResult =
   | { status: 200; body: { status: 'ok' } }
@@ -30,16 +30,8 @@ async function probe(): Promise<HealthResult> {
     return { status: 200, body: { status: 'ok' } }
   } catch (err) {
     // The reference ties the public response to this one log line.
-    const reference = randomUUID().slice(0, 8).toUpperCase()
-    console.error(`[health] database check failed ref=${reference} ${describe(err)}`)
+    const reference = newReference()
+    console.error(`[health] database check failed ref=${reference} ${describeError(err)}`)
     return { status: 503, body: { status: 'unavailable', reference } }
   }
-}
-
-// Error name and code only: driver messages can contain the host or user name.
-function describe(err: unknown) {
-  const e = err as { name?: unknown; code?: unknown; errors?: Array<{ code?: unknown }> }
-  const kind = typeof e?.name === 'string' ? e.name : 'UnknownError'
-  const code = e?.code ?? e?.errors?.find((x) => x?.code)?.code ?? '-'
-  return `kind=${kind} code=${String(code)}`
 }

@@ -1,4 +1,6 @@
-// Database schema, ticket 01: people, departments, line managers and roles.
+// Database schema. Ticket 01: people, departments, line managers and roles.
+// Ticket 02: the audit trail. Grants for the app's database role and the triggers
+// live in hand-written migrations (drizzle/0002_*), because Drizzle can't express them.
 // Later tickets add their own tables here. Rules from BRIEF.md that the database
 // itself enforces are noted next to the constraint that does it.
 import { sql } from 'drizzle-orm'
@@ -6,6 +8,7 @@ import {
   boolean,
   check,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -105,10 +108,41 @@ export const userRoles = pgTable(
     uniqueIndex('user_roles_one_current_key').on(t.userId, t.role).where(sql`${t.revokedAt} IS NULL`),
     check('user_roles_revoked_by_needs_date', sql`${t.revokedBy} IS NULL OR ${t.revokedAt} IS NOT NULL`),
     check('user_roles_revoked_after_granted', sql`${t.revokedAt} IS NULL OR ${t.revokedAt} >= ${t.grantedAt}`),
+    // Brief rule 2: nobody grants a role to themselves. Null `granted_by` is setup only.
+    check('user_roles_not_self_granted', sql`${t.grantedBy} IS NULL OR ${t.grantedBy} <> ${t.userId}`),
     index('user_roles_user_id_idx').on(t.userId),
+  ],
+)
+
+// Brief rule 3: every change leaves a trail. Written only through `audited()`
+// (src/server/audit.ts), in the same transaction as the change. Insert-only for
+// everyone: a trigger refuses UPDATE, DELETE and TRUNCATE (migration 0002).
+// Never put whistleblower identity, case content or secrets in `before`/`after`.
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    // Null for an anonymous reporter or for setup (seed, first-admin bootstrap).
+    actorId: uuid('actor_id').references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    entityType: text('entity_type').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    action: text('action').notNull(),
+    before: jsonb('before'),
+    after: jsonb('after'),
+    // clock_timestamp(), not now(): events in one transaction keep their order.
+    at: timestamp('at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    check('audit_events_entity_type_shape', sql`${t.entityType} ~ '^[a-z][a-z_]*$'`),
+    check('audit_events_action_shape', sql`${t.action} ~ '^[a-z][a-z_]*$'`),
+    check('audit_events_has_state', sql`${t.before} IS NOT NULL OR ${t.after} IS NOT NULL`),
+    index('audit_events_entity_idx').on(t.entityType, t.entityId, t.at),
+    index('audit_events_actor_idx').on(t.actorId, t.at),
   ],
 )
 
 export type Department = typeof departments.$inferSelect
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
+export type UserRole = typeof userRoles.$inferSelect
+export type AuditEvent = typeof auditEvents.$inferSelect
