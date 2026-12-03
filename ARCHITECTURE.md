@@ -130,7 +130,7 @@ Admin manages accounts only and cannot read cases, declarations or identity. Nob
 - [ ] Every write produces an audit event
 - [ ] Errors: helpful message + reference code to user; detail to logs
 - [ ] No secrets in code or browser
-- [ ] Different-model review done; every finding fixed or answered
+- [ ] Different-model review done (`ticket-reviewer` agent on Sonnet, loop in `CLAUDE.md`); verdict PASS; every finding fixed, carried forward or answered in the ticket notes
 - [ ] Committed with a clear message (imperative subject ~50 chars; body = why)
 
 ## 11. Build order (app works after every step)

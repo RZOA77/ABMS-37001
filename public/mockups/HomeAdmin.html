@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ABMS · Home (administrator)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pend{background:#FEF3C7;color:#8A3B0B}.gray{background:#E9EDF1;color:#3C4757}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:680px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+.k{font-size:32px;font-weight:700;margin-top:6px}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-wrap:wrap;min-height:900px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><div style="box-sizing:border-box;width:100%;background:#0F2A43;color:#E6EDF5;padding:24px 14px;display:flex;flex-direction:column;gap:28px;font-family:Inter,system-ui,sans-serif"><div style="display:flex;gap:10px;align-items:center;padding:0 8px"><div style="width:34px;height:34px;border-radius:8px;background:#E8B04B;color:#0F2A43;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">AB</div><div><div style="font-weight:700;font-size:16px;color:#FFFFFF">ABMS</div><div style="font-size:12px;color:#B7C6D6">[Organisation name]</div></div></div><nav aria-label="Main" style="display:flex;flex-direction:column;gap:2px"><a href="HomeAdmin.html" aria-current="page" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;background:#1E4468;color:#FFFFFF;font-weight:600;font-size:14px;text-decoration:none">Home</a><a href="Policies.html" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">Policies</a><a href="Users.html" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">Users</a><a href="AuditLog.html" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">Audit log</a></nav><div style="margin-top:auto;border-top:1px solid #24496D;padding:16px 8px 0;display:flex;flex-direction:column;gap:4px"><div style="font-weight:600;font-size:14px;color:#FFFFFF">Siti Aminah</div><div style="font-size:12px;color:#B7C6D6">Administrator</div><div style="margin-top:8px;display:flex;gap:16px;font-size:13px"><a href="MyProfile.html" style="color:#C9D6E3">My profile</a><a href="SignIn.html" style="color:#C9D6E3">Sign out</a></div></div></div></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end">
+<div><h1 class="h">Good afternoon, Siti</h1><p class="sub">Accounts and roles for [Organisation name].</p></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn2" href="CsvImport.html">Import CSV</a><a class="btn" href="InviteUser.html">Invite user</a></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Active users</div><div class="k">240</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Invites not yet accepted</div><div class="k">2</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Deactivated</div><div class="k">6</div></div>
+</div>
+<section class="card" style="padding:0">
+<div style="padding:18px 24px 6px"><h2 style="margin:0;font-size:17px">Needs your action</h2></div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>Item</th><th>Since</th><th>Why it's here</th><th></th></tr></thead>
+<tbody>
+<tr><td>Nurul Huda<div class="m" style="font-size:13px">Business development</div></td><td>25 Nov 2026</td><td>Invite expires in 2 days</td><td><a href="InviteUser.html" style="font-weight:600">Resend invite</a></td></tr>
+<tr><td>Jason Wong<div class="m" style="font-size:13px">Finance</div></td><td>1 Dec 2026</td><td>Invite sent, not yet accepted</td><td><a href="UserDetail.html" style="font-weight:600">Open</a></td></tr>
+<tr><td>4 staff in Operations<div class="m" style="font-size:13px">From the 1 Dec CSV import</div></td><td>1 Dec 2026</td><td>No line manager set, so their declarations go to compliance</td><td><a href="Users.html" style="font-weight:600">Fix</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="card" style="padding:0">
+<div style="padding:18px 24px 6px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0;font-size:17px">Recent account changes</h2><a href="AuditLog.html" style="font-size:14px;font-weight:600">Full audit log</a></div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>When</th><th>Who</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>3 Dec 2026, 09:12</td><td>Siti Aminah</td><td>Gave Hafiz Ismail the <span class="b gray">Investigator</span> role</td></tr>
+<tr><td>2 Dec 2026, 16:40</td><td>Siti Aminah</td><td>Deactivated Farid Hassan · pending approvals moved to Ravi Chandran</td></tr>
+<tr><td>1 Dec 2026, 10:05</td><td>Siti Aminah</td><td>Imported 12 users from CSV · 2 rows rejected</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<p class="m" style="margin:0;font-size:13px">As an administrator you manage accounts only. You can't see cases, declarations or reporter identity.</p>
+</main>
+</div>
+</body>
+</html>
