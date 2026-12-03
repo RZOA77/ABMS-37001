@@ -1,6 +1,6 @@
 # Ticket 02 · Access checks and audit trail
 
-**Status:** in progress on branch `feature/02-access-audit` (based on `main` after ticket 01).
+**Status:** done on branch `feature/02-access-audit` (based on `main` after ticket 01).
 
 ## Why
 Brief rules 3 and 4 have to hold before any feature table exists: every change leaves a trail
@@ -51,4 +51,21 @@ Doing this once, here, means tickets 03 onward reuse it instead of each inventin
 - **Ticket 03 (sign-in):** call `requireUser()` once per request and reuse the result. It reads the user and their roles in two queries, outside a transaction; a role revoked in between is a negligible window, but loading it twice per request would widen it (review finding 4).
 - **Ticket 04 (user admin):** refuse revoking the last current admin role, including your own, or decide a break-glass path. A revoked row is frozen, so only a new grant by another admin restores access (review finding 2).
 - **Ticket 04 (user admin):** narrow `GRANT UPDATE ON users` to the columns the user screens edit (for example `name`, `department_id`, `manager_id`, `active`, `deactivated_at`), so a raw update can't change `email` or `id` outside `audited()`. Or add audit triggers on `users` (review finding 3).
-- **Deploy (whichever ticket first deploys to Neon):** create `abms_app_login` on each branch as in the README, and point the app's `DATABASE_URL` at it. Until then, the database limits apply to the tests but not to a deployed app that connects as the owner.
+- **Deploy (whichever ticket first deploys to Neon):** create `abms_app_login` on each branch as in the README, and point the app's `DATABASE_URL` at it. Run the migrations and create the login as the same role (on Neon, the branch owner): `abms_app` is server-wide, and a login can only be put `IN ROLE abms_app` by the role that created it or one with ADMIN OPTION on it. Until then, the database limits apply to the tests but not to a deployed app that connects as the owner.
+
+## Differences from the plan
+- `updated_at` is set by a database trigger rather than by the audit helper (ticket 01 carry-forward), so raw SQL can't skip it either.
+- Self-grant: forbidden. A grant with no grantor is setup only, and the database allows it only for the table owner.
+
+## Review
+**Reviewer:** `ticket-reviewer` (Sonnet). **Rounds:** 2. **Final verdict:** PASS (round 1: CHANGES NEEDED).
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | The app role could insert a role with `granted_by` NULL, skipping the self-grant check | should-fix | **Fixed.** Trigger `user_roles_require_grantor`: NULL only for the table owner. Tested; the reviewer also confirmed it by hand with a non-superuser owner, as on Neon. |
+| 2 | An admin can revoke the last admin role, their own included | carry-forward | **Carried forward to ticket 04.** |
+| 3 | `abms_app` may update any column of `users` | carry-forward | **Carried forward to ticket 04.** |
+| 4 | `loadCurrentUser` reads the user and their roles in two queries | carry-forward | **Carried forward to ticket 03.** |
+| 5 | `revoked_at` came from the app server's clock | nit | **Fixed.** Uses `clock_timestamp()`. |
+| 6 | The target-is-active check in `grantRole` ran outside the transaction | nit | **Fixed.** Checked inside, with `FOR SHARE`. |
+| – | Deploy: `abms_app` is server-wide; the role that creates it must create the login | note | **Recorded** under the deploy carry-forward. |
