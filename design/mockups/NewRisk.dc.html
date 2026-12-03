@@ -44,7 +44,7 @@ input,select,textarea,button{font:inherit}
 <sc-if value="{{isMed}}" hint-placeholder-val="{{true}}"><div style="min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:8px;font-weight:700;background:#FEF3C7;color:#8A3B0B">{{score}} · Medium</div></sc-if>
 <sc-if value="{{isLow}}" hint-placeholder-val="{{false}}"><div style="min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:8px;font-weight:700;background:#DCFCE7;color:#14532D">{{score}} · Low</div></sc-if></div>
 </div>
-<p class="m" style="margin:0;font-size:13px">Likelihood × impact. 1–6 Low, 8–12 Medium, 15–25 High. <span class="m">[Confirm bands with your risk method]</span></p>
+<p class="m" style="margin:0;font-size:13px">Likelihood × impact. 12 or more High, 6 to 11 Medium, 5 or less Low.</p>
 </fieldset>
 <fieldset style="border:1px solid #DDE3EA;border-radius:10px;padding:16px;margin:0;display:flex;flex-direction:column;gap:12px">
 <legend style="font-size:14px;font-weight:600;padding:0 6px">Controls already in place</legend>
@@ -76,7 +76,7 @@ class Component extends DCLogic {
     const score = lik * imp;
     return {
       lik: String(lik), imp: String(imp), score,
-      isHigh: score >= 15, isMed: score >= 8 && score < 15, isLow: score < 8,
+      isHigh: score >= 12, isMed: score >= 6 && score < 12, isLow: score < 6,
       onLik: (e) => this.setState({ lik: Number(e.target.value) }),
       onImp: (e) => this.setState({ imp: Number(e.target.value) })
     };
