@@ -383,6 +383,49 @@ describe('rate limits', () => {
   })
 })
 
+describe('endpoints ABMS does not use (review N2)', () => {
+  it('answer 404 even when signed in, and change nothing', async () => {
+    const res = await signIn(NURUL, PASSWORD, true)
+    const cookie = cookieHeader(res)
+    const before = await owner`select name from users where email = ${NURUL}`
+    for (const [path, body] of [
+      ['/update-user', { name: 'Hacked Name' }],
+      ['/change-password', { currentPassword: PASSWORD, newPassword: 'another long passphrase', revokeOtherSessions: true }],
+      ['/revoke-sessions', {}],
+      ['/revoke-other-sessions', {}],
+      ['/revoke-session', { token: 'x' }],
+      ['/update-session', {}],
+      ['/change-email', { newEmail: 'other@company.com.my' }],
+      ['/delete-user', {}],
+      ['/sign-up/email', { email: 'new.person@company.com.my', password: PASSWORD, name: 'New' }],
+      ['/sign-in/social', { provider: 'microsoft' }],
+      ['/verify-password', { password: PASSWORD }],
+    ] as const) {
+      expect((await post(path, body, { cookie })).status, path).toBe(404)
+    }
+    for (const path of ['/list-sessions', '/list-accounts', '/account-info', `/reset-password/abc?callbackURL=/`, '/ok']) {
+      const get = await handleAuthRequest(auth, new Request(`${BASE}/api/auth${path}`, { headers: { cookie, origin: BASE } }))
+      expect(get.status, path).toBe(404)
+    }
+    expect(await owner`select name from users where email = ${NURUL}`).toEqual(before)
+    expect((await signIn(NURUL, PASSWORD)).status).toBe(200)
+  })
+
+  it('Better Auth itself refuses them too, if the handler is ever bypassed', async () => {
+    const res = await auth.handler(new Request(`${BASE}/api/auth/update-user`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: BASE }, body: JSON.stringify({ name: 'x' }),
+    }))
+    expect(res.status).toBe(404)
+  })
+
+  it('a sign-in that does not ask to be remembered gets the 8-hour cap (review N3)', async () => {
+    await signIn(PRIYA) // rememberMe left out
+    for (const s of await sessionsOf(PRIYA)) {
+      expect((new Date(s.expires_at).getTime() - Date.now()) / 3_600_000).toBeLessThanOrEqual(8)
+    }
+  })
+})
+
 describe('origin check', () => {
   it('Better Auth refuses a sign-in from another site', async () => {
     const res = await post('/sign-in/email', { email: DANIEL, password: PASSWORD }, { origin: 'https://evil.example' })

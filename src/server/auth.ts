@@ -32,6 +32,26 @@ export const RESET_LINK_SECONDS = 30 * 60
 export const SIGN_IN_FAILED = 'Email or password is not right.'
 export const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait 15 minutes and try again.'
 
+// The only Better Auth endpoints ABMS uses. Everything else it ships (update-user,
+// change-password, revoke-sessions, list-accounts, ...) would change people or sessions
+// without an audit event or a rate limit, so the handler answers 404 for it (review N2).
+// A feature that needs one later gets its own audited, rate-limited path.
+export const ALLOWED_AUTH_ENDPOINTS: ReadonlyArray<readonly [method: string, path: string]> = [
+  ['POST', '/sign-in/email'],
+  ['POST', '/sign-out'],
+  ['GET', '/get-session'],
+  ['POST', '/request-password-reset'],
+  ['POST', '/reset-password'],
+]
+
+// The same list, the other way round, for Better Auth's own switch (a second layer).
+const DISABLED_AUTH_PATHS = [
+  '/account-info', '/callback/:id', '/change-email', '/change-password', '/delete-user', '/delete-user/callback',
+  '/get-access-token', '/link-social', '/list-accounts', '/list-sessions', '/refresh-token', '/reset-password/:token',
+  '/revoke-other-sessions', '/revoke-session', '/revoke-sessions', '/send-verification-email', '/sign-in/social',
+  '/sign-up/email', '/unlink-account', '/update-session', '/update-user', '/verify-email', '/verify-password',
+]
+
 export type AuthOptions = {
   database: Db
   secret: string
@@ -77,6 +97,7 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
     secret,
     baseURL,
     basePath: AUTH_BASE_PATH,
+    disabledPaths: DISABLED_AUTH_PATHS,
     // Only our own address may call the auth API from a browser (Origin check).
     trustedOrigins: [new URL(baseURL).origin],
     database: drizzleAdapter(database, {
@@ -153,7 +174,8 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
             const endpoint = ctx as Endpoint
             // Checked again on every request by requireUser(); this stops the session being made at all.
             if (!(await isActive(database, session.userId))) throw signInFailed()
-            const remember = endpoint?.body?.rememberMe !== false
+            // Long only when a sign-in explicitly asked for it; anything else is short (review N3).
+            const remember = endpoint?.path === '/sign-in/email' && endpoint?.body?.rememberMe === true
             const longest = new Date(Date.now() + (remember ? REMEMBER_SECONDS : SHORT_SESSION_SECONDS) * 1000)
             const expiresAt = session.expiresAt < longest ? session.expiresAt : longest
             // Without "keep me signed in", Better Auth only remembers "short" in a second cookie,
@@ -186,7 +208,8 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
           const okEmail = await hit(database, rateKey(secret, 'sign-in-email', String(email)), LIMITS.signInEmail)
           const okIp = await hit(database, rateKey(secret, 'sign-in-ip', ip), LIMITS.signInIp)
           if (!okEmail || !okIp) throw tooMany()
-          return { context: { body: { ...ctx.body, email } } }
+          // Remembered only when asked for in so many words; Better Auth's default is to remember (review N3).
+          return { context: { body: { ...ctx.body, email, rememberMe: ctx.body?.rememberMe === true } } }
         }
         if (ctx.path === '/request-password-reset') {
           const email = normaliseEmail(ctx.body?.email)
@@ -254,6 +277,9 @@ export const RESET_REQUEST_MIN_MS = 800
 export async function handleAuthRequest(a: Auth, request: Request): Promise<Response> {
   if (!originAllowed(request, [new URL(a.options.baseURL as string).origin])) return originRefused()
   const path = new URL(request.url).pathname.slice(AUTH_BASE_PATH.length)
+  if (!ALLOWED_AUTH_ENDPOINTS.some(([m, p]) => m === request.method.toUpperCase() && p === path)) {
+    return Response.json({ error: 'Not found.' }, { status: 404 })
+  }
   const started = Date.now()
   const response = await a.handler(request)
   if (request.method === 'POST' && path === '/request-password-reset') {
