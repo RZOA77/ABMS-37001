@@ -1,0 +1,64 @@
+# Ticket 03 · Sign-in, sessions and password reset
+
+**Status:** in progress on branch `feature/03-sign-in` (based on `main` after ticket 02).
+
+## Why
+Every server function from ticket 02 takes a user id; nothing supplies a trustworthy one yet.
+This ticket makes "who is asking" come from a real session, so ticket 04 (user admin) and every
+feature after it can rely on `requireUser()`.
+
+## What it delivers
+- **Better Auth** (ARCHITECTURE §1), email + password only, on our own `users` table and UUID ids.
+  Its own tables, keyed by `users.id`: `auth_accounts` (password hash), `auth_sessions`, `auth_verifications`.
+  Sign-up through the auth API is switched off: accounts come from setup now and from admin invites in ticket 04.
+- **Sign in** (`/sign-in`): work email, password, "Keep me signed in". One message for a wrong email, a wrong
+  password and a deactivated account. Back to the page the person asked for (same-site paths only).
+- **Sessions:** cookie `HttpOnly`, `SameSite=Lax`, `Secure` on https. "Keep me signed in" off: cookie ends with
+  the browser and the session ends after 8 hours at most. On: 14 days, renewed once a day while in use.
+  A deactivated account or a revoked role takes effect on the next request (checked every time, not cached).
+- **Sign out** from the app shell; the session row is removed, so the cookie is dead even if copied.
+- **Reset password** (`/reset-password`): request a link (same answer whether or not the account exists),
+  link valid 30 minutes and once, password at least 12 characters, all other sessions signed out.
+  Reset tokens are stored hashed. Deactivated accounts get no email.
+- **Mail behind one interface** (`src/server/mail.ts`). Provider still TBC: `MAIL_TRANSPORT=console` (not allowed in
+  production) prints the link locally; `none` sends nothing and logs that mail is not configured.
+- **Rate limits in the database** (`rate_limits`, security checklist item 4): sign-in per email and per IP,
+  reset request per email and per IP, reset completion per IP. IPs are stored only as a keyed hash.
+- **Origin check** on every non-GET request to the app (server functions and the auth API).
+- **Route guard:** every page except sign-in, reset password, speak up and the public API needs a session;
+  signed-out visitors go to sign-in and come back afterwards. Signed-in visitors land on their role's home.
+- **One user per request:** request middleware loads the session and calls `requireUser()` once; server
+  functions read the result from context (ticket 02 carry-forward).
+- **Audit events** (entity `user`): `sign_in`, `sign_in_failed` (known accounts only), `sign_out`,
+  `password_reset_requested`, `password_reset`. Never a password, token, link or IP.
+- **Seed:** with `ABMS_SEED_PASSWORD` set, sample people without a password get that one, so the app can be tried locally.
+
+## Done when
+1. Correct email + password creates a session and lands on the person's role home; the cookie is `HttpOnly`, `SameSite=Lax`.
+2. Wrong password, unknown email and deactivated account all get the same status and message.
+3. "Keep me signed in" off: no cookie `Max-Age`, session expires within 8 hours. On: 14 days.
+4. Deactivating a user or revoking their role is refused / reflected on their very next request.
+5. Sign out removes the session; replaying the old cookie is signed out.
+6. Reset request answers the same for known, unknown and deactivated emails; only an active account gets a link.
+7. A reset link works once, expires after 30 minutes, needs 12+ characters, signs out all other sessions;
+   the token is not stored in plain text.
+8. Rate limits: the 11th sign-in attempt for one email in 15 minutes is refused, with the same answer whether or not the account exists;
+   reset requests are limited too. Counters live in `rate_limits`.
+9. A POST without a matching `Origin` is refused, both to the auth API and to app server functions.
+10. Signed-out visit to a protected page redirects to sign-in with the page to return to; open redirects are refused.
+11. Each sign-in, failed sign-in, sign-out, reset request and reset is in `audit_events`, with no secret in it.
+12. `abms_app` grants decided for each new table (the grants test lists them); `DELETE` only on `auth_sessions`
+    and `auth_verifications` (see "Differences" below).
+13. `npm test`, `npm run build`, `npx tsc --noEmit`, `npm run db:check` pass; no secret in the browser bundle.
+
+## Not in this ticket
+- Microsoft sign-in (needs the pilot's Azure tenant): later ticket.
+- Accept invite and two-step sign-in (TOTP): ticket 04, where invites are sent.
+- A real mail provider: chosen at first deploy.
+
+## Differences from the plan
+- **`DELETE` on two auth tables.** Brief rule 3 (no hard deletes) is about records. Better Auth deletes a session on
+  sign-out and a reset token once used; keeping them would keep live secrets around. So `abms_app` may delete from
+  `auth_sessions` and `auth_verifications` only; every sign-in, sign-out and reset is in the audit trail instead.
+  Every other table still has no `DELETE`.
+- **No IP address or user agent stored on sessions** (PDPA, data minimisation). Rate-limit keys use a keyed hash of the IP.

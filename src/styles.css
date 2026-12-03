@@ -19,6 +19,7 @@ h1, h2, h3 { margin: 0; }
 .nav a.on { background: #1e4468; color: #fff; font-weight: 600; }
 .who { margin-top: auto; border-top: 1px solid #24496d; padding: 16px 8px 0; display: flex; flex-direction: column; gap: 4px; }
 .who a { color: #c9d6e3; font-size: 13px; margin-top: 8px; }
+.who .linkish { background: none; border: 0; padding: 0; cursor: pointer; color: #c9d6e3; font-size: 13px; margin-top: 8px; text-decoration: underline; }
 .content { flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-direction: column; gap: 22px; }
 @media (max-width: 640px) { .content { padding: 24px 16px; } }
 
@@ -88,6 +89,8 @@ textarea.i { resize: vertical; }
 .callout { display: flex; gap: 12px; padding: 14px 16px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
 .callout.blue { background: #eef4fa; }
 .callout.amber { background: #fffbf0; border: 1px solid #efd18b; }
+.callout.green { background: #eaf3f0; }
+.callout.red { background: #fdeeee; border: 1px solid #e8b4b4; color: #8a1c1c; }
 .decide { border: 2px solid #12355b; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: #3c4757; background: #fff; border: 1px solid #dde3ea; cursor: pointer; }

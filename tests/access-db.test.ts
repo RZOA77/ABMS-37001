@@ -51,13 +51,19 @@ describe('app role grants', () => {
   // migration, or this test fails: nothing is reachable by accident.
   const expected: Record<string, string[]> = {
     audit_events: ['INSERT', 'SELECT'],
+    // Ticket 03. UPDATE here is column-level only (tested below), so it doesn't show at table level.
+    auth_accounts: ['INSERT', 'SELECT'],
+    // The two exceptions to "no DELETE": live secrets, not records (docs/tickets/03-sign-in.md).
+    auth_sessions: ['DELETE', 'INSERT', 'SELECT'],
+    auth_verifications: ['DELETE', 'INSERT', 'SELECT'],
+    rate_limits: ['INSERT', 'SELECT', 'UPDATE'],
     departments: ['INSERT', 'SELECT', 'UPDATE'],
     user_roles: ['INSERT', 'SELECT'],
     users: ['INSERT', 'SELECT', 'UPDATE'],
   }
   const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
 
-  it('match the decision for every table, and nothing has DELETE or TRUNCATE', async () => {
+  it('match the decision for every table; nothing has TRUNCATE, and only the two auth tables DELETE', async () => {
     const tables = await owner`select tablename from pg_tables where schemaname = 'public' order by 1`
     const actual: Record<string, string[]> = {}
     for (const { tablename } of tables) {
@@ -80,18 +86,37 @@ describe('app role grants', () => {
     expect(cols.map((c) => c.attname)).toEqual(['revoked_at', 'revoked_by'])
   })
 
+  it('allow updating only the password of an auth account, and only the expiry of a session', async () => {
+    const updatable = (table: string) => owner`
+      select attname from pg_attribute
+      where attrelid = ${'public.' + table}::regclass and attnum > 0 and not attisdropped
+        and has_column_privilege('abms_app', ${'public.' + table}, attname, 'UPDATE')
+      order by 1`.then((r) => r.map((c) => c.attname))
+    expect(await updatable('auth_accounts')).toEqual(['password', 'updated_at'])
+    expect(await updatable('auth_sessions')).toEqual(['expires_at', 'updated_at'])
+    expect(await updatable('auth_verifications')).toEqual([])
+  })
+
+  it('refuse moving a password to another person', async () => {
+    const jason = await userId('jason.wong@company.com.my')
+    expect(await attempt(app, (tx) => tx`update auth_accounts set user_id = ${jason} where false`)).toBe(INSUFFICIENT_PRIVILEGE)
+  })
+
   it('reach nothing outside the public schema, such as the migrations table', async () => {
     expect(await attempt(app, (tx) => tx`select * from drizzle.__drizzle_migrations`)).toBe(INSUFFICIENT_PRIVILEGE)
   })
 
-  it('refuse DELETE on every table, even a row nothing refers to', async () => {
-    for (const table of ['users', 'departments', 'user_roles', 'audit_events']) {
+  it('refuse DELETE on every table but the two auth tables, even a row nothing refers to', async () => {
+    for (const table of ['users', 'departments', 'user_roles', 'audit_events', 'auth_accounts', 'rate_limits']) {
       expect(await attempt(app, (tx) => tx`delete from ${tx(table)} where false`), table).toBe(INSUFFICIENT_PRIVILEGE)
     }
   })
 
   it('refuse TRUNCATE on every table', async () => {
-    for (const table of ['users', 'departments', 'user_roles', 'audit_events']) {
+    for (const table of [
+      'users', 'departments', 'user_roles', 'audit_events',
+      'auth_accounts', 'auth_sessions', 'auth_verifications', 'rate_limits',
+    ]) {
       expect(await attempt(app, (tx) => tx`truncate ${tx(table)} cascade`), table).toBe(INSUFFICIENT_PRIVILEGE)
     }
   })

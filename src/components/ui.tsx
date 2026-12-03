@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { Link, useRouteContext, useRouter } from '@tanstack/react-router'
+import { useState, type ReactNode } from 'react'
+import { authClient } from '../lib/auth-client'
 import { people, type Role, type Tone } from '../data/sample'
 
 type NavKey =
@@ -34,11 +35,13 @@ function navTo(k: string, to: string, role: Role) {
   return to
 }
 
-// Prototype only: the role is fixed per screen. In the real app it comes from the signed-in user,
-// and every server function checks it again (the menu is not a security control).
+// Prototype screens still fix the menu's role per screen; the name shown is the signed-in
+// person's (ticket 03). Every server function checks the viewer again: the menu is not a
+// security control.
 export function AppShell({ role, active, children }: { role: Role; active: NavKey; children: ReactNode }) {
   const items = NAV.filter((n) => n.roles === '*' || n.roles.split(' ').includes(role))
   const me = people[role]
+  const { viewer } = useRouteContext({ from: '__root__' })
   return (
     <div className="app">
       <aside className="side">
@@ -57,16 +60,37 @@ export function AppShell({ role, active, children }: { role: Role; active: NavKe
           ))}
         </nav>
         <div className="who">
-          <div style={{ fontWeight: 600, fontSize: 14, color: '#fff' }}>{me.name}</div>
+          <div style={{ fontWeight: 600, fontSize: 14, color: '#fff' }}>{viewer?.name ?? me.name}</div>
           <div style={{ fontSize: 12, color: '#b7c6d6' }}>{me.label}</div>
           <div style={{ display: 'flex', gap: 16 }}>
             <Link to="/profile" aria-current={active === 'profile' ? 'page' : undefined}>My profile</Link>
-            <Link to="/sign-in">Sign out</Link>
+            <SignOutButton />
           </div>
         </div>
       </aside>
       <main className="content">{children}</main>
     </div>
+  )
+}
+
+function SignOutButton() {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className="linkish"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        await authClient.signOut()
+        // Navigate rather than invalidate: the guard would otherwise send the next person
+        // back to this page. Every navigation asks the server who is signed in again.
+        await router.navigate({ to: '/sign-in', replace: true })
+      }}
+    >
+      {busy ? 'Signing out…' : 'Sign out'}
+    </button>
   )
 }
 

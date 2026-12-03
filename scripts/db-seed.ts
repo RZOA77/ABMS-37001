@@ -12,6 +12,11 @@
 // Safe to re-run: it only adds sample people who are missing. Managers and roles are set
 // only for people added in this run, so later changes (a cleared manager, a revoked role)
 // are never undone.
+//
+// Passwords (ticket 03): with ABMS_SEED_PASSWORD set (12+ characters), every sample person
+// who has no password yet gets that one, so the app can be tried locally. A password that
+// is already set, by a reset say, is never replaced.
+import { hashPassword } from 'better-auth/crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { inArray, notInArray, sql as dsql } from 'drizzle-orm'
 import postgres from 'postgres'
@@ -19,7 +24,7 @@ import * as schema from '../src/server/db/schema'
 import { seedDepartments, seedUsers } from '../src/server/db/seed-data'
 import { isMain } from './run-main'
 
-const { departments, users, userRoles } = schema
+const { authAccounts, departments, users, userRoles } = schema
 
 export class SeedRefused extends Error {}
 
@@ -33,7 +38,11 @@ export function seedRefusal(env: NodeJS.ProcessEnv): string | null {
   return null
 }
 
-export async function seed(url: string) {
+export async function seed(url: string, options: { password?: string } = {}) {
+  if (options.password !== undefined && options.password.length < 12) {
+    throw new SeedRefused('Refusing to seed: ABMS_SEED_PASSWORD must be at least 12 characters.')
+  }
+  const passwordHash = options.password ? await hashPassword(options.password) : undefined
   const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
   const db = drizzle(client, { schema, casing: 'snake_case' })
   const emails = seedUsers.map((u) => u.email)
@@ -84,6 +93,14 @@ export async function seed(url: string) {
         )
         .onConflictDoNothing({ target: users.email })
         .returning({ id: users.id, email: users.email })
+      if (passwordHash) {
+        // Sample people only (guard 4 above means there is nobody else), and only those with no password.
+        const people = await tx.select({ id: users.id }).from(users).where(inArray(users.email, emails))
+        await tx
+          .insert(authAccounts)
+          .values(people.map((p) => ({ userId: p.id, providerId: 'credential', accountId: p.id, password: passwordHash })))
+          .onConflictDoNothing()
+      }
       if (added.length === 0) return
 
       const all = await tx.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, emails))
@@ -114,7 +131,7 @@ if (isMain(import.meta.url)) {
     console.error(refusal ?? 'DATABASE_URL is not set.')
     process.exit(1)
   }
-  seed(url)
+  seed(url, { password: process.env.ABMS_SEED_PASSWORD || undefined })
     .then((count) => console.log(`Seed done. ${count} users in the database.`))
     .catch((err) => {
       console.error(err instanceof SeedRefused ? err.message : `Seed failed: ${err instanceof Error ? err.message : err}`)

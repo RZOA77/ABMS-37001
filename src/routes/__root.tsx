@@ -1,9 +1,20 @@
 /// <reference types="vite/client" />
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Scripts, createRootRoute, redirect } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { isPublicPath } from '../lib/navigation'
+import { getViewer } from '../server/viewer.functions'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
+  // Route guard: every page but the public ones needs a session. This only decides what to
+  // show; each server function checks the viewer again on its own (brief rule 4).
+  beforeLoad: async ({ location }) => {
+    const viewer = await getViewer()
+    if (!viewer && !isPublicPath(location.pathname)) {
+      throw redirect({ to: '/sign-in', search: { redirect: location.href } })
+    }
+    return { viewer }
+  },
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -30,7 +41,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <div className="proto">Prototype · sample data only · nothing you enter is saved</div>
+        <div className="proto">Prototype · screens show sample data · sign-in and passwords are real</div>
         {children}
         <Scripts />
       </body>

@@ -1,5 +1,5 @@
 // Database schema. Ticket 01: people, departments, line managers and roles.
-// Ticket 02: the audit trail. Grants for the app's database role and the triggers
+// Ticket 02: the audit trail. Ticket 03: sign-in tables and rate limits. Grants for the app's database role and the triggers
 // live in hand-written migrations (drizzle/0002_*), because Drizzle can't express them.
 // Later tickets add their own tables here. Rules from BRIEF.md that the database
 // itself enforces are noted next to the constraint that does it.
@@ -8,6 +8,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -139,6 +140,91 @@ export const auditEvents = pgTable(
     index('audit_events_entity_idx').on(t.entityType, t.entityId, t.at),
     index('audit_events_actor_idx').on(t.actorId, t.at),
   ],
+)
+
+// Ticket 03: sign-in. Better Auth's own tables, keyed by `users.id`. Better Auth never
+// creates or edits people (sign-up is off); it only reads `users` to sign someone in.
+
+// One row per way of signing in. Today only `credential` (email + password), with the
+// password hash in `password`. The token columns are for Microsoft sign-in later.
+export const authAccounts = pgTable(
+  'auth_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    providerId: text('provider_id').notNull(),
+    accountId: text('account_id').notNull(),
+    password: text('password'),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+    scope: text('scope'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('auth_accounts_provider_account_key').on(t.providerId, t.accountId),
+    // One password per person.
+    uniqueIndex('auth_accounts_one_credential_key').on(t.userId).where(sql`${t.providerId} = 'credential'`),
+    index('auth_accounts_user_id_idx').on(t.userId),
+  ],
+)
+
+// A signed-in browser. Deleted on sign-out or expiry (one of two tables `abms_app` may
+// delete from; the audit trail keeps the history). No IP address or user agent: not needed.
+export const authSessions = pgTable(
+  'auth_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    token: text('token').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('auth_sessions_token_key').on(t.token),
+    index('auth_sessions_user_id_idx').on(t.userId),
+    // Data minimisation (PDPA): the app blanks these; the database makes sure.
+    check('auth_sessions_no_ip', sql`${t.ipAddress} IS NULL OR ${t.ipAddress} = ''`),
+    check('auth_sessions_no_user_agent', sql`${t.userAgent} IS NULL OR ${t.userAgent} = ''`),
+  ],
+)
+
+// Short-lived tokens (password reset links). `identifier` holds a hash of the token, never
+// the token itself. Deleted once used.
+export const authVerifications = pgTable(
+  'auth_verifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('auth_verifications_identifier_idx').on(t.identifier)],
+)
+
+// Security checklist item 4: counters in the database, so every server instance shares them.
+// `key` is a purpose plus a hash (of an email or an IP), never the raw value. One row per key,
+// reused when its window has passed, so nothing needs deleting.
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text('key').primaryKey(),
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => [check('rate_limits_count_positive', sql`${t.count} > 0`)],
 )
 
 export type Department = typeof departments.$inferSelect

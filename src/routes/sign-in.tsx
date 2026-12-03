@@ -1,30 +1,71 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { useState, type FormEvent } from 'react'
 import { Brand } from '../components/ui'
+import { authClient, authErrorMessage } from '../lib/auth-client'
+import { homeFor, safeReturnPath } from '../lib/navigation'
+import { getViewer } from '../server/viewer.functions'
 
-export const Route = createFileRoute('/sign-in')({ component: SignIn })
+export const Route = createFileRoute('/sign-in')({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; reset?: 'done' } => ({
+    redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    reset: search.reset === 'done' ? 'done' : undefined,
+  }),
+  // Already signed in: straight to where they were going, or their home.
+  beforeLoad: ({ context, search }) => {
+    if (context.viewer) throw redirect({ href: safeReturnPath(search.redirect) ?? homeFor(context.viewer.roles) })
+  },
+  component: SignIn,
+})
 
 function SignIn() {
+  const { redirect: returnTo, reset } = Route.useSearch()
+  const router = useRouter()
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    setBusy(true)
+    setError(null)
+    const { error: failed } = await authClient.signIn.email({
+      email: String(form.get('email') ?? ''),
+      password: String(form.get('password') ?? ''),
+      rememberMe: form.get('remember') === 'on',
+    })
+    if (failed) {
+      setBusy(false)
+      setError(authErrorMessage(failed))
+      return
+    }
+    const viewer = await getViewer()
+    await router.invalidate()
+    await router.navigate({ href: safeReturnPath(returnTo) ?? homeFor(viewer?.roles ?? []), replace: true })
+  }
+
   return (
     <>
       <Brand />
       <div className="center">
-        <form className="card narrow stack" style={{ padding: 32, gap: 18 }} onSubmit={(e) => e.preventDefault()}>
+        <form className="card narrow stack" style={{ padding: 32, gap: 18 }} onSubmit={onSubmit} noValidate>
           <div>
             <h1 className="title">Sign in</h1>
             <p className="sub">Use your work email.</p>
           </div>
-          <label className="f">Work email<input className="i" type="email" autoComplete="email" placeholder="name@company.com.my" /></label>
-          <label className="f">Password<input className="i" type="password" autoComplete="current-password" /></label>
+          {reset === 'done' ? (
+            <div className="callout green" role="status">Your password was changed. Sign in with the new one.</div>
+          ) : null}
+          {error ? (
+            <div className="callout red" role="alert">{error}</div>
+          ) : null}
+          <label className="f">Work email<input className="i" name="email" type="email" autoComplete="email" placeholder="name@company.com.my" required /></label>
+          <label className="f">Password<input className="i" name="password" type="password" autoComplete="current-password" required /></label>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, gap: 12, flexWrap: 'wrap' }}>
-            <label className="check" style={{ alignItems: 'center' }}><input type="checkbox" /> Keep me signed in</label>
+            <label className="check" style={{ alignItems: 'center' }}><input type="checkbox" name="remember" /> Keep me signed in</label>
             <Link to="/reset-password">Forgot password?</Link>
           </div>
-          <Link className="btn" to="/home">Sign in</Link>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, color: '#5b6676', fontSize: 13 }}>
-            <span style={{ flex: 1, height: 1, background: '#dde3ea' }} />or<span style={{ flex: 1, height: 1, background: '#dde3ea' }} />
-          </div>
-          <Link className="btn2" to="/home">Sign in with Microsoft</Link>
-          <p className="hint" style={{ margin: 0 }}>Prototype: any button signs you in as a line manager.</p>
+          <button className="btn" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <p className="hint" style={{ margin: 0 }}>On a shared computer, leave "Keep me signed in" unticked. You'll be signed out when you close the browser, or after 8 hours.</p>
         </form>
         <div className="card narrow" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', background: '#fff8e8', borderColor: '#f0d9a8' }}>
           <div style={{ fontSize: 14, lineHeight: 1.45 }}>

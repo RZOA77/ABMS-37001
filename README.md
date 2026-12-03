@@ -4,9 +4,13 @@ Anti-bribery management system (ISO 37001 / MACC Act s17A). See `BRIEF.md` and `
 
 ## Current state: clickable prototype
 
-All 41 screens from the design mockups are built in TanStack Start with **sample data only**:
-no database, no sign-in, nothing is saved. Each screen shows the menu for one fixed role.
-The tour page at `/` lists every screen with the role it is for.
+All 41 screens from the design mockups are built in TanStack Start with **sample data**.
+Each screen shows the menu for one fixed role. The tour page at `/` lists every screen with
+the role it is for.
+
+Real so far: people, roles and the audit trail (tickets 01-02), and **sign-in** (ticket 03):
+every page except sign-in, reset password, speak up and invite needs a session, and you land
+on your role's home.
 
 The static mockups under `public/mockups/` are generated from the design canvas
 (`design/mockups/*.dc.html` on the design branch):
@@ -20,11 +24,23 @@ Real features are wired in ticket by ticket, following the build order in `ARCHI
 
 ```bash
 npm install
-cp .env.example .env   # then fill in DATABASE_URL
+cp .env.example .env   # then fill in DATABASE_URL and BETTER_AUTH_SECRET
 npm run db:migrate
-ABMS_ALLOW_SEED=1 npm run db:seed   # sample people from the mockups
+ABMS_ALLOW_SEED=1 ABMS_SEED_PASSWORD='<12+ characters>' npm run db:seed   # sample people, with that password
 npm run dev   # http://localhost:3000
 ```
+
+Sign in as any sample person (for example `daniel.tan@company.com.my`, a line manager) with
+the seed password. With `MAIL_TRANSPORT=console`, a password reset link is printed in the
+server log instead of being emailed.
+
+### Sign-in settings
+
+| Variable | What it is |
+|---|---|
+| `BETTER_AUTH_SECRET` | 32+ random characters (`openssl rand -base64 32`). Signs session cookies and keys rate-limit hashes. One per environment; never reuse production's. |
+| `BETTER_AUTH_URL` | The app's public address, e.g. `https://abms.example.com.my`. Reset links point here; cookies are `Secure` when it is https. |
+| `MAIL_TRANSPORT` | `console` (local only: prints emails) or `none` (default: sends nothing and logs that mail isn't set up). A real provider comes with the first deploy. |
 
 `GET /api/health` returns `{"status":"ok"}` when the app can reach the database.
 
