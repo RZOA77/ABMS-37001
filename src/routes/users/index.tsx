@@ -17,7 +17,7 @@ function Users() {
       <PageHead
         title="Users"
         sub="Users are deactivated, never deleted."
-        action={<div className="toolbar"><button className="btn2" type="button">Import CSV</button><button className="btn" type="button">Invite user</button></div>}
+        action={<div className="toolbar"><Link className="btn2" to="/users/import">Import CSV</Link><Link className="btn" to="/users/invite">Invite user</Link></div>}
       />
       <div className="toolbar">
         <input className="i" type="search" placeholder="Search name or email" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 260px' }} />

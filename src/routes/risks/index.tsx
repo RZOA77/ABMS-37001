@@ -16,7 +16,7 @@ function RiskRegister() {
       <PageHead
         title="Bribery risk register"
         sub="Each risk has an owner, a rating and the controls that reduce it. ISO 37001 clause 4.5."
-        action={<Link className="btn" to="/risks/$riskId" params={{ riskId: 'R-01' }}>Add risk</Link>}
+        action={<Link className="btn" to="/risks/new">Add risk</Link>}
       />
       <div className="grid4">
         <Stat label="High" value={count('High')} color="#8b1a1a" />

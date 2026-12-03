@@ -14,7 +14,7 @@ function CaseList() {
       <PageHead title="Cases" sub="Concerns raised through Speak up. Assign each new case to an investigator." />
       <div className="callout blue" style={{ alignItems: 'center' }}>
         <LockIcon />
-        <span>Reporter identity is never shown on this page. Only the assigned investigator can see it, and only if the reporter shared it.</span>
+        <span>Reporter identity and case files are never shown to compliance. You assign cases and approve outcomes; only the assigned investigator opens the case.</span>
       </div>
       <div className="toolbar">
         <select className="i auto" aria-label="Status" value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -28,7 +28,7 @@ function CaseList() {
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id}>
-                  <td><Link className="mono" to="/cases/$caseId" params={{ caseId: c.id }}>{c.id}</Link></td>
+                  <td>{c.status === 'Awaiting outcome approval' ? <Link className="mono" to="/cases/approve/$caseId" params={{ caseId: c.id }}>{c.id}</Link> : <span className="mono">{c.id}</span>}</td>
                   <td>{c.received}</td>
                   <td>{c.category}</td>
                   <td>{c.reporter}</td>

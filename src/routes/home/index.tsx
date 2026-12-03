@@ -1,8 +1,8 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { AppShell, Badge, PageHead, Stat } from '../components/ui'
-import { declarations, declTone, rm } from '../data/sample'
+import { AppShell, Badge, PageHead, Stat } from '../../components/ui'
+import { declarations, declTone, rm } from '../../data/sample'
 
-export const Route = createFileRoute('/home')({ component: Home })
+export const Route = createFileRoute('/home/')({ component: Home })
 
 function Home() {
   // Line manager view: team declarations above the limit, never their own.

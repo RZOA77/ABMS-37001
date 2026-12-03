@@ -33,7 +33,7 @@ function MyDeclarations() {
               {rows.map((d) => (
                 <tr key={d.id}>
                   <td>{d.date}</td>
-                  <td><Link to="/declarations/$declarationId" params={{ declarationId: d.id }} style={{ fontWeight: 600 }}>{d.title}</Link><div className="m small">{d.kind}</div></td>
+                  <td><Link to="/declarations/mine/$declarationId" params={{ declarationId: d.id }} style={{ fontWeight: 600 }}>{d.title}</Link><div className="m small">{d.kind}</div></td>
                   <td>{d.counterparty}</td>
                   <td>{rm(d.valueSen)}</td>
                   <td><Badge tone={declTone[d.status]}>{d.status}</Badge></td>

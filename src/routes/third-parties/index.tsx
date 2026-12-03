@@ -19,7 +19,7 @@ function ThirdParties() {
       <PageHead
         title="Third parties"
         sub="Suppliers, agents and partners, with their bribery risk and due-diligence status."
-        action={<div className="toolbar"><button className="btn2" type="button">Import CSV</button><button className="btn" type="button">Add third party</button></div>}
+        action={<div className="toolbar"><Link className="btn2" to="/third-parties/import">Import CSV</Link><Link className="btn" to="/third-parties/new">Add third party</Link></div>}
       />
       <div className="toolbar">
         <input className="i" type="search" placeholder="Search name or registration no." aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 260px' }} />

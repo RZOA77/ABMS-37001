@@ -4,10 +4,16 @@ import { people, type Role, type Tone } from '../data/sample'
 
 type NavKey =
   | 'home' | 'mydecl' | 'register' | 'risks' | 'thirdparties' | 'cases'
-  | 'dashboard' | 'evidence' | 'policies' | 'policyadmin' | 'users'
+  | 'dashboard' | 'evidence' | 'policies' | 'policyadmin' | 'limits' | 'users' | 'audit' | 'profile'
+
+// Each role lands on its own Home. Top management has none: their Dashboard is their home.
+const HOME: Record<Role, string> = {
+  staff: '/home/staff', manager: '/home', compliance: '/home/compliance',
+  investigator: '/home/investigator', management: '/dashboard', admin: '/home/admin',
+}
 
 const NAV = [
-  { k: 'home', label: 'Home', to: '/home', roles: '*' },
+  { k: 'home', label: 'Home', to: '/home', roles: 'staff manager compliance investigator admin' },
   { k: 'mydecl', label: 'My declarations', to: '/declarations', roles: 'staff manager compliance investigator management' },
   { k: 'register', label: 'Declarations register', to: '/declarations/register', roles: 'manager compliance' },
   { k: 'risks', label: 'Risk register', to: '/risks', roles: 'compliance management' },
@@ -17,8 +23,16 @@ const NAV = [
   { k: 'evidence', label: 'Evidence pack', to: '/evidence', roles: 'compliance management' },
   { k: 'policies', label: 'Policies', to: '/policies', roles: '*' },
   { k: 'policyadmin', label: 'Policy management', to: '/policies/manage', roles: 'compliance' },
+  { k: 'limits', label: 'Gift limits', to: '/settings/limits', roles: 'compliance' },
   { k: 'users', label: 'Users', to: '/users', roles: 'admin compliance' },
+  { k: 'audit', label: 'Audit log', to: '/audit', roles: 'compliance admin' },
 ] as const
+
+function navTo(k: string, to: string, role: Role) {
+  if (k === 'home') return HOME[role]
+  if (k === 'register' && role === 'manager') return '/declarations/team'
+  return to
+}
 
 // Prototype only: the role is fixed per screen. In the real app it comes from the signed-in user,
 // and every server function checks it again (the menu is not a security control).
@@ -37,7 +51,7 @@ export function AppShell({ role, active, children }: { role: Role; active: NavKe
         </div>
         <nav className="nav" aria-label="Main">
           {items.map((n) => (
-            <Link key={n.k} to={n.to} className={n.k === active ? 'on' : undefined} aria-current={n.k === active ? 'page' : undefined}>
+            <Link key={n.k} to={navTo(n.k, n.to, role)} className={n.k === active ? 'on' : undefined} aria-current={n.k === active ? 'page' : undefined}>
               {role === 'manager' && n.k === 'register' ? 'Team declarations' : n.label}
             </Link>
           ))}
@@ -45,7 +59,10 @@ export function AppShell({ role, active, children }: { role: Role; active: NavKe
         <div className="who">
           <div style={{ fontWeight: 600, fontSize: 14, color: '#fff' }}>{me.name}</div>
           <div style={{ fontSize: 12, color: '#b7c6d6' }}>{me.label}</div>
-          <Link to="/sign-in">Sign out</Link>
+          <div style={{ display: 'flex', gap: 16 }}>
+            <Link to="/profile" aria-current={active === 'profile' ? 'page' : undefined}>My profile</Link>
+            <Link to="/sign-in">Sign out</Link>
+          </div>
         </div>
       </aside>
       <main className="content">{children}</main>
@@ -124,8 +141,8 @@ export function NotFound() {
   return (
     <div className="center">
       <div className="card narrow stack">
-        <h1 className="title">Page not found</h1>
-        <p className="sub">This page doesn't exist, or you don't have access to it.</p>
+        <h1 className="title">We can't find that page</h1>
+        <p className="sub">It may have moved, or the link may be wrong.</p>
         <Link className="btn" to="/home">Go to Home</Link>
       </div>
     </div>
