@@ -25,6 +25,17 @@ describe('safeReturnPath', () => {
     expect(safeReturnPath('/\t/evil.example')).toBeNull()
   })
 
+  it('refuses paths that only become another site once dot segments are resolved (review finding 2)', () => {
+    for (const bad of ['/.//evil.example', '/..//evil.example/x', '/a/..//evil.example', '/././/evil.example', '/%2e//evil.example']) {
+      const result = safeReturnPath(bad)
+      expect(result === null || !result.startsWith('//'), bad).toBe(true)
+    }
+    expect(safeReturnPath('/.//evil.example')).toBeNull()
+    expect(safeReturnPath('/a/..//evil.example')).toBeNull()
+    // Harmless dot segments still resolve to a normal path.
+    expect(safeReturnPath('/a/../home')).toBe('/home')
+  })
+
   it("doesn't send people back to a public page such as sign-in", () => {
     expect(safeReturnPath('/sign-in')).toBeNull()
     expect(safeReturnPath('/reset-password?token=x')).toBeNull()
@@ -36,7 +47,7 @@ describe('isPublicPath', () => {
     for (const p of ['/sign-in', '/reset-password', '/speak-up', '/speak-up/check', '/invite', '/api/health', '/api/auth/get-session']) {
       expect(isPublicPath(p), p).toBe(true)
     }
-    for (const p of ['/', '/home', '/users', '/declarations/register', '/sign-in-elsewhere', '/speak-upx', '/audit', '/profile']) {
+    for (const p of ['/', '/home', '/users', '/declarations/register', '/sign-in-elsewhere', '/speak-upx', '/audit', '/profile', '/api/reports', '/api/authx']) {
       expect(isPublicPath(p), p).toBe(false)
     }
   })

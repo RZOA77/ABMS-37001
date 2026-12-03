@@ -91,6 +91,11 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
     },
     session: {
       modelName: 'authSessions',
+      additionalFields: {
+        // See schema.ts: the latest a "keep me signed in" off session may expire. Set here
+        // at creation only; never accepted from a request.
+        expiresCap: { type: 'date', required: false, input: false },
+      },
       expiresIn: REMEMBER_SECONDS,
       updateAge: 24 * 60 * 60,
       // Read the session from the database on every request, so a sign-out elsewhere,
@@ -151,12 +156,16 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
             const remember = endpoint?.body?.rememberMe !== false
             const longest = new Date(Date.now() + (remember ? REMEMBER_SECONDS : SHORT_SESSION_SECONDS) * 1000)
             const expiresAt = session.expiresAt < longest ? session.expiresAt : longest
+            // Without "keep me signed in", Better Auth only remembers "short" in a second cookie,
+            // and refreshes a session sent without it to 14 days. The cap is kept in the
+            // database instead, where a trigger holds expires_at under it (migration 0005).
+            const expiresCap = remember ? null : expiresAt
             // Written before the session: if the audit insert fails, nobody is signed in.
             await recordUserEvent(database, session.userId, session.userId, 'sign_in', {
               method: 'password',
               remember_me: remember,
             })
-            return { data: { ...session, expiresAt, ipAddress: '', userAgent: '' } }
+            return { data: { ...session, expiresAt, expiresCap, ipAddress: '', userAgent: '' } }
           },
         },
         delete: {

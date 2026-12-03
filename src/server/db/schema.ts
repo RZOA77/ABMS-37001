@@ -185,6 +185,10 @@ export const authSessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    // Set for "keep me signed in" off: the latest this session may ever expire. A trigger
+    // (migration 0005) keeps expires_at under it, so refreshing can't lengthen the session;
+    // abms_app can't update this column.
+    expiresCap: timestamp('expires_cap', { withTimezone: true }),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
     createdAt: createdAt(),
@@ -196,6 +200,7 @@ export const authSessions = pgTable(
     // Data minimisation (PDPA): the app blanks these; the database makes sure.
     check('auth_sessions_no_ip', sql`${t.ipAddress} IS NULL OR ${t.ipAddress} = ''`),
     check('auth_sessions_no_user_agent', sql`${t.userAgent} IS NULL OR ${t.userAgent} = ''`),
+    check('auth_sessions_within_cap', sql`${t.expiresCap} IS NULL OR ${t.expiresAt} <= ${t.expiresCap}`),
   ],
 )
 

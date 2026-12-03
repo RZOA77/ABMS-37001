@@ -1,6 +1,6 @@
 # Ticket 03 · Sign-in, sessions and password reset
 
-**Status:** in progress on branch `feature/03-sign-in` (based on `main` after ticket 02).
+**Status:** done on branch `feature/03-sign-in` (based on `main` after ticket 02).
 
 ## Why
 Every server function from ticket 02 takes a user id; nothing supplies a trustworthy one yet.
@@ -25,10 +25,12 @@ feature after it can rely on `requireUser()`.
 - **Rate limits in the database** (`rate_limits`, security checklist item 4): sign-in per email and per IP,
   reset request per email and per IP, reset completion per IP. IPs are stored only as a keyed hash.
 - **Origin check** on every non-GET request to the app (server functions and the auth API).
-- **Route guard:** every page except sign-in, reset password, speak up and the public API needs a session;
+- **Route guard:** every page except sign-in, reset password, speak up, invite, `/api/health` and `/api/auth/*` needs a session;
   signed-out visitors go to sign-in and come back afterwards. Signed-in visitors land on their role's home.
-- **One user per request:** request middleware loads the session and calls `requireUser()` once; server
-  functions read the result from context (ticket 02 carry-forward).
+- **One user per request:** server functions and server routes call `requireViewer()` (`src/server/viewer.ts`),
+  which loads the session and the user once per request and reuses the answer (ticket 02 carry-forward).
+  It is not middleware: every new server function must start with `requireViewer()`, as ARCHITECTURE §5 rule 4
+  already says, and the reviewer checks for it.
 - **Audit events** (entity `user`): `sign_in`, `sign_in_failed` (known accounts only), `sign_out`,
   `password_reset_requested`, `password_reset`. Never a password, token, link or IP.
 - **Seed:** with `ABMS_SEED_PASSWORD` set, sample people without a password get that one, so the app can be tried locally.
@@ -62,3 +64,21 @@ feature after it can rely on `requireUser()`.
   `auth_sessions` and `auth_verifications` only; every sign-in, sign-out and reset is in the audit trail instead.
   Every other table still has no `DELETE`.
 - **No IP address or user agent stored on sessions** (PDPA, data minimisation). Rate-limit keys use a keyed hash of the IP.
+- **`/invite` stays public** (review nit 7): it is where someone without an account accepts an invite. It is still
+  the mockup; ticket 04 builds it and checks the invite token there.
+- **Rate limit by email can lock an account for 15 minutes** (review nit 8). Anyone who knows an email can spend its
+  10 attempts. Accepted for now: per-IP limits alone would let one person guess slowly from many addresses, and 15
+  minutes is short. Revisit if it is abused (for example, count only failures, or add a CAPTCHA after a few).
+
+## Carried forward to later tickets
+- **Ticket 04 (user admin):** deactivating a person must also delete their `auth_sessions` rows (`abms_app` may).
+  Today a deactivated person is refused on every request, but if they are reactivated, an old cookie works again
+  (review finding 3). Consider the same on role revoke.
+- **Deploy (first deploy to Neon/Vercel):**
+  - The per-IP rate limits trust `x-real-ip` / the first `x-forwarded-for` entry, which only the platform sets on
+    Vercel. Anywhere else they can be spoofed and only the per-email limit holds (review finding 5).
+  - Choose the mail provider; until then `MAIL_TRANSPORT=none` and nobody can reset a password.
+  - Set `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` per environment.
+- **Operations (whichever ticket adds scheduled jobs):** purge `rate_limits` rows whose window has passed, and expired
+  `auth_sessions` and `auth_verifications` rows. Nothing removes them today, so random emails or IPs grow the table
+  (review finding 4).

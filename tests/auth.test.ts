@@ -1,6 +1,7 @@
 // Ticket 03: sign-in, sessions, sign-out, password reset, rate limits and audit events.
 // Better Auth runs for real, against a test database, connected as a member of `abms_app`,
 // so every test also proves the app's database grants are enough (and no more is needed).
+import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -150,6 +151,24 @@ describe('sign in', () => {
     const hours = (new Date(session.expires_at).getTime() - Date.now()) / 3_600_000
     expect(hours).toBeGreaterThan(7.9)
     expect(hours).toBeLessThanOrEqual(8)
+  })
+
+  it('without "keep me signed in": a refresh can never take the session past 8 hours (review finding 1)', async () => {
+    const res = await signIn(AISYAH, PASSWORD, false)
+    // Only the session cookie, as a copied cookie or a client that drops the "don't remember" one would send.
+    const onlyToken = res.headers.getSetCookie().find((c) => c.startsWith('abms.session_token='))!.split(';')[0]
+    const refreshed = await handleAuthRequest(auth, new Request(`${BASE}/api/auth/get-session`, { headers: { cookie: onlyToken, origin: BASE } }))
+    expect(refreshed.status).toBe(200)
+    for (const s of await sessionsOf(AISYAH)) {
+      expect((new Date(s.expires_at).getTime() - Date.now()) / 3_600_000).toBeLessThanOrEqual(8)
+    }
+    // Not even the app's database role can lift the cap or push the expiry past it.
+    const id = await userId(AISYAH)
+    await database.execute(sql`update auth_sessions set expires_at = now() + interval '30 days' where user_id = ${id}`)
+    for (const s of await sessionsOf(AISYAH)) {
+      expect((new Date(s.expires_at).getTime() - Date.now()) / 3_600_000).toBeLessThanOrEqual(8)
+    }
+    await expect(database.execute(sql`update auth_sessions set expires_cap = null where user_id = ${id}`)).rejects.toThrow()
   })
 
   it('treats the email case-insensitively', async () => {
