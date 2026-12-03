@@ -7,10 +7,15 @@ CREATE TABLE "departments" (
 );
 --> statement-breakpoint
 CREATE TABLE "user_roles" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"role" "role" NOT NULL,
 	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "user_roles_pkey" PRIMARY KEY("user_id","role")
+	"granted_by" uuid,
+	"revoked_at" timestamp with time zone,
+	"revoked_by" uuid,
+	CONSTRAINT "user_roles_revoked_by_needs_date" CHECK ("user_roles"."revoked_by" IS NULL OR "user_roles"."revoked_at" IS NOT NULL),
+	CONSTRAINT "user_roles_revoked_after_granted" CHECK ("user_roles"."revoked_at" IS NULL OR "user_roles"."revoked_at" >= "user_roles"."granted_at")
 );
 --> statement-breakpoint
 CREATE TABLE "users" (
@@ -31,9 +36,13 @@ CREATE TABLE "users" (
 );
 --> statement-breakpoint
 ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_granted_by_users_id_fk" FOREIGN KEY ("granted_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_revoked_by_users_id_fk" FOREIGN KEY ("revoked_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_department_id_departments_id_fk" FOREIGN KEY ("department_id") REFERENCES "public"."departments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_manager_id_users_id_fk" FOREIGN KEY ("manager_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "departments_name_lower_key" ON "departments" USING btree (lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "user_roles_one_current_key" ON "user_roles" USING btree ("user_id","role") WHERE "user_roles"."revoked_at" IS NULL;--> statement-breakpoint
+CREATE INDEX "user_roles_user_id_idx" ON "user_roles" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_email_key" ON "users" USING btree ("email");--> statement-breakpoint
 CREATE INDEX "users_manager_id_idx" ON "users" USING btree ("manager_id");--> statement-breakpoint
 CREATE INDEX "users_department_id_idx" ON "users" USING btree ("department_id");

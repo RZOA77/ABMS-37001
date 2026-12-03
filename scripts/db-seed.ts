@@ -1,14 +1,24 @@
 // Load the sample people from the mockups. Run: ABMS_ALLOW_SEED=1 npm run db:seed
-// Safe to run more than once: existing departments, users and roles are left as they are.
-// Refuses to run on Vercel production, and without ABMS_ALLOW_SEED=1, so it can't be
-// pointed at real data by accident.
+//
+// Guards, because hard deletes are banned and seeded people could never be removed:
+//  1. Needs ABMS_ALLOW_SEED=1.
+//  2. Refuses when VERCEL_ENV or NODE_ENV is "production".
+//  3. Refuses a database marked production: ALTER DATABASE <db> SET abms.environment = 'production'.
+//  4. Refuses a database that already holds anyone who isn't a sample person.
+//
+// Safe to re-run: it only adds sample people who are missing. Managers and roles are set
+// only for people added in this run, so later changes (a cleared manager, a revoked role)
+// are never undone.
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { inArray, sql as dsql } from 'drizzle-orm'
+import { inArray, notInArray, sql as dsql } from 'drizzle-orm'
 import postgres from 'postgres'
 import * as schema from '../src/server/db/schema'
 import { seedDepartments, seedUsers } from '../src/server/db/seed-data'
+import { isMain } from './run-main'
 
 const { departments, users, userRoles } = schema
+
+export class SeedRefused extends Error {}
 
 export function seedRefusal(env: NodeJS.ProcessEnv): string | null {
   if (env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production') {
@@ -23,8 +33,23 @@ export function seedRefusal(env: NodeJS.ProcessEnv): string | null {
 export async function seed(url: string) {
   const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
   const db = drizzle(client, { schema, casing: 'snake_case' })
+  const emails = seedUsers.map((u) => u.email)
   try {
     await db.transaction(async (tx) => {
+      const [{ environment }] = await tx.execute<{ environment: string | null }>(
+        dsql`select current_setting('abms.environment', true) as environment`,
+      )
+      if (environment === 'production') {
+        throw new SeedRefused('Refusing to seed: this database is marked as production (abms.environment).')
+      }
+      const [{ others }] = await tx
+        .select({ others: dsql<number>`count(*)::int` })
+        .from(users)
+        .where(notInArray(users.email, emails))
+      if (others > 0) {
+        throw new SeedRefused(`Refusing to seed: the database already has ${others} people who are not sample data.`)
+      }
+
       await tx
         .insert(departments)
         .values(seedDepartments.map((name) => ({ name })))
@@ -32,8 +57,8 @@ export async function seed(url: string) {
       const deptRows = await tx.select().from(departments)
       const deptId = new Map(deptRows.map((r) => [r.name.toLowerCase(), r.id]))
 
-      // Pass 1: people, without managers (a manager may not exist yet).
-      await tx
+      // Pass 1: people who are missing, without managers (a manager may not exist yet).
+      const added = await tx
         .insert(users)
         .values(
           seedUsers.map((u) => {
@@ -50,26 +75,22 @@ export async function seed(url: string) {
           }),
         )
         .onConflictDoNothing({ target: users.email })
+        .returning({ id: users.id, email: users.email })
+      if (added.length === 0) return
 
-      const emails = seedUsers.map((u) => u.email)
-      const userRows = await tx.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, emails))
-      const userId = new Map(userRows.map((r) => [r.email, r.id]))
+      const all = await tx.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, emails))
+      const userId = new Map(all.map((r) => [r.email, r.id]))
+      const addedEmails = new Set(added.map((r) => r.email))
+      const newPeople = seedUsers.filter((u) => addedEmails.has(u.email))
 
-      // Pass 2: line managers, only where none is set, so a re-run never overwrites a change.
-      for (const u of seedUsers) {
+      // Pass 2: line managers and roles, for people added in this run only.
+      for (const u of newPeople) {
         if (!u.manager) continue
         const managerId = userId.get(u.manager)
         if (!managerId) throw new Error(`Unknown manager in seed data: ${u.manager}`)
-        await tx
-          .update(users)
-          .set({ managerId })
-          .where(dsql`${users.email} = ${u.email} AND ${users.managerId} IS NULL`)
+        await tx.update(users).set({ managerId }).where(dsql`${users.email} = ${u.email}`)
       }
-
-      await tx
-        .insert(userRoles)
-        .values(seedUsers.flatMap((u) => u.roles.map((role) => ({ userId: userId.get(u.email)!, role }))))
-        .onConflictDoNothing()
+      await tx.insert(userRoles).values(newPeople.flatMap((u) => u.roles.map((role) => ({ userId: userId.get(u.email)!, role }))))
     })
     const [{ count }] = await db.select({ count: dsql<number>`count(*)::int` }).from(users)
     return count
@@ -78,7 +99,7 @@ export async function seed(url: string) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const refusal = seedRefusal(process.env)
   const url = process.env.DATABASE_URL
   if (refusal || !url) {
@@ -88,7 +109,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   seed(url)
     .then((count) => console.log(`Seed done. ${count} users in the database.`))
     .catch((err) => {
-      console.error('Seed failed:', err instanceof Error ? err.message : err)
+      console.error(err instanceof SeedRefused ? err.message : `Seed failed: ${err instanceof Error ? err.message : err}`)
       process.exit(1)
     })
 }

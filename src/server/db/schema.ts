@@ -8,7 +8,6 @@ import {
   index,
   pgEnum,
   pgTable,
-  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -85,16 +84,29 @@ export const users = pgTable(
   ],
 )
 
+// One row per grant. Revoking sets `revoked_at` instead of deleting the row (brief
+// rule 3), so we can always answer "who held this role on that date?". A person
+// holds a role while a row for it has no `revoked_at`; at most one such row exists.
 export const userRoles = pgTable(
   'user_roles',
   {
+    id: uuid('id').primaryKey().defaultRandom(),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     role: roleEnum('role').notNull(),
     grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+    // Null when granted by setup (seed or first-admin bootstrap), not by a person.
+    grantedBy: uuid('granted_by').references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: uuid('revoked_by').references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
   },
-  (t) => [primaryKey({ name: 'user_roles_pkey', columns: [t.userId, t.role] })],
+  (t) => [
+    uniqueIndex('user_roles_one_current_key').on(t.userId, t.role).where(sql`${t.revokedAt} IS NULL`),
+    check('user_roles_revoked_by_needs_date', sql`${t.revokedBy} IS NULL OR ${t.revokedAt} IS NOT NULL`),
+    check('user_roles_revoked_after_granted', sql`${t.revokedAt} IS NULL OR ${t.revokedAt} >= ${t.grantedAt}`),
+    index('user_roles_user_id_idx').on(t.userId),
+  ],
 )
 
 export type Department = typeof departments.$inferSelect

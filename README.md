@@ -37,11 +37,19 @@ only files under `src/server/` may open a connection.
 |---|---|
 | `npm run db:generate` | Writes a new SQL migration in `drizzle/` from changes to `schema.ts`. Read the SQL before committing it. |
 | `npm run db:migrate` | Applies pending migrations to `DATABASE_URL`. |
-| `npm run db:seed` | Loads the sample people. Needs `ABMS_ALLOW_SEED=1`; refuses on production. Safe to re-run: never overwrites. |
+| `npm run db:seed` | Loads the sample people. Needs `ABMS_ALLOW_SEED=1`. Refuses production (see below) and any database that already holds real people. Safe to re-run: only adds missing sample people, never undoes later changes. |
 | `npm run db:check` | Fails if `schema.ts` has changes with no migration. Runs in CI. |
 
 Never use `drizzle-kit push`. Neon branches: `production` for the live app only,
 `dev` for local work and Vercel previews.
+
+Mark the production database once, so the seed can never run on it even by mistake:
+
+```sql
+ALTER DATABASE neondb SET abms.environment = 'production';
+```
+
+The `db:*` scripts and `drizzle-kit` read `.env` automatically.
 
 ## Tests
 

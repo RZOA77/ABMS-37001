@@ -42,6 +42,18 @@ describe('health check', () => {
     expect(logged.join('\n')).toContain((result.body as { reference: string }).reference)
   })
 
+  it('answers repeat calls from a 5-second cache', async () => {
+    vi.stubEnv('DATABASE_URL', testDb.url)
+    const { checkDatabase } = await import('../src/server/health')
+    const client = await import('../src/server/db/client')
+    const spy = vi.spyOn(client, 'db')
+    await checkDatabase(1_000)
+    await checkDatabase(4_000)
+    expect(spy).toHaveBeenCalledTimes(1)
+    await checkDatabase(7_000)
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
   it('refuses to start without DATABASE_URL, naming the variable only', async () => {
     vi.stubEnv('DATABASE_URL', '')
     const { serverEnv } = await import('../src/server/env')

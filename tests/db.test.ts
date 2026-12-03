@@ -19,7 +19,7 @@ afterAll(async () => {
   await testDb?.drop()
 })
 
-/** Run a statement that should fail, inside a rolled-back savepoint; return the constraint it broke. */
+/** Run a statement that should fail, inside a transaction that is always rolled back; return the constraint it broke. */
 async function violation(run: (tx: postgres.TransactionSql) => Promise<unknown>): Promise<string> {
   try {
     await sql.begin(async (tx) => {
@@ -74,7 +74,7 @@ describe('seed', () => {
 
     const [{ n }] = await sql`
       select count(*)::int as n from users u
-      where not exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'staff')`
+      where not exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'staff' and r.revoked_at is null)`
     expect(n).toBe(0) // everyone holds staff
   })
 
@@ -84,17 +84,61 @@ describe('seed', () => {
     expect(farid.deactivated_at).not.toBeNull()
   })
 
-  it('can run again without duplicating or overwriting anything', async () => {
-    await sql`update users set manager_id = (select id from users where email = 'weiming.lim@company.com.my')
-              where email = 'aisyah.rahman@company.com.my'`
+  it('can run again without duplicating or undoing later changes', async () => {
+    const lim = sql`(select id from users where email = 'weiming.lim@company.com.my')`
+    // Changes made after seeding: a new manager, a cleared manager, a revoked role.
+    await sql`update users set manager_id = ${lim} where email = 'aisyah.rahman@company.com.my'`
+    await sql`update users set manager_id = null where email = 'kumar.selvam@company.com.my'`
+    await sql`update user_roles set revoked_at = now(), revoked_by = ${lim}
+              where role = 'admin' and user_id = (select id from users where email = 'siti.aminah@company.com.my')`
+
     await seed(testDb.url)
+
     const [{ users, roles }] = await sql`
       select (select count(*)::int from users) as users, (select count(*)::int from user_roles) as roles`
     expect(users).toBe(seedUsers.length)
-    expect(roles).toBe(seedUsers.reduce((n, u) => n + u.roles.length, 0))
+    expect(roles).toBe(seedUsers.reduce((n, u) => n + u.roles.length, 0)) // nothing re-added
     const [aisyah] = await sql`
       select m.name from users u join users m on m.id = u.manager_id where u.email = 'aisyah.rahman@company.com.my'`
-    expect(aisyah.name).toBe('Lim Wei Ming') // the change made after seeding is kept
+    expect(aisyah.name).toBe('Lim Wei Ming')
+    const [kumar] = await sql`select manager_id from users where email = 'kumar.selvam@company.com.my'`
+    expect(kumar.manager_id).toBeNull()
+    const current = await sql`
+      select 1 from user_roles r join users u on u.id = r.user_id
+      where u.email = 'siti.aminah@company.com.my' and r.role = 'admin' and r.revoked_at is null`
+    expect(current.length).toBe(0)
+  })
+
+  it('refuses a database that holds real people', async () => {
+    const other = await createTestDatabase()
+    try {
+      await runMigrations(other.url)
+      const o = postgres(other.url, { max: 1, onnotice: () => {} })
+      const [d] = await o`insert into departments (name) values ('Finance') returning id`
+      await o`insert into users (email, name, department_id) values ('real.person@company.com.my', 'Real Person', ${d.id})`
+      await o.end()
+      await expect(seed(other.url)).rejects.toThrow(/1 people who are not sample data/)
+    } finally {
+      await other.drop()
+    }
+  })
+
+  it('refuses a database marked as production', async () => {
+    const other = await createTestDatabase()
+    try {
+      await runMigrations(other.url)
+      const o = postgres(other.url, { max: 1, onnotice: () => {} })
+      const dbName = new URL(other.url).pathname.slice(1)
+      await o.unsafe(`ALTER DATABASE "${dbName}" SET abms.environment = 'production'`)
+      await o.end()
+      await expect(seed(other.url)).rejects.toThrow(/marked as production/)
+      const check = postgres(other.url, { max: 1, onnotice: () => {} })
+      const [{ n }] = await check`select count(*)::int as n from users`
+      await check.end()
+      expect(n).toBe(0)
+    } finally {
+      await other.drop()
+    }
   })
 
   it('refuses production and needs an explicit opt-in', () => {
@@ -158,11 +202,43 @@ describe('database rules', () => {
     ).toBe('users_deactivated_consistent')
   })
 
-  it('rejects giving someone the same role twice', async () => {
+  it('rejects giving someone a role they already hold', async () => {
     expect(
       await violation((tx) => tx`insert into user_roles (user_id, role)
         select id, 'staff' from users where email = 'jason.wong@company.com.my'`),
-    ).toBe('user_roles_pkey')
+    ).toBe('user_roles_one_current_key')
+  })
+
+  it('keeps a revoked role on record and allows granting it again', async () => {
+    const jason = sql`(select id from users where email = 'jason.wong@company.com.my')`
+    const siti = sql`(select id from users where email = 'siti.aminah@company.com.my')`
+    await sql.begin(async (tx) => {
+      await tx`insert into user_roles (user_id, role, granted_by) values (${jason}, 'line_manager', ${siti})`
+      await tx`update user_roles set revoked_at = now(), revoked_by = ${siti}
+               where user_id = ${jason} and role = 'line_manager' and revoked_at is null`
+      await tx`insert into user_roles (user_id, role, granted_by) values (${jason}, 'line_manager', ${siti})`
+      const rows = await tx`select revoked_at from user_roles where user_id = ${jason} and role = 'line_manager' order by granted_at`
+      expect(rows.length).toBe(2)
+      expect(rows.filter((r) => r.revoked_at === null).length).toBe(1)
+      throw new Error('rollback')
+    }).catch((e) => {
+      if (e.message !== 'rollback') throw e
+    })
+  })
+
+  it('rejects a revoked-by without a revoke date, and a revoke before the grant', async () => {
+    expect(
+      await violation((tx) => tx`update user_roles set revoked_by = user_id where role = 'investigator'`),
+    ).toBe('user_roles_revoked_by_needs_date')
+    expect(
+      await violation((tx) => tx`update user_roles set revoked_at = granted_at - interval '1 day' where role = 'investigator'`),
+    ).toBe('user_roles_revoked_after_granted')
+  })
+
+  it('rejects a role for someone who does not exist', async () => {
+    expect(
+      await violation((tx) => tx`insert into user_roles (user_id, role) values (gen_random_uuid(), 'staff')`),
+    ).toBe('user_roles_user_id_users_id_fk')
   })
 
   it('rejects a role that does not exist', async () => {
