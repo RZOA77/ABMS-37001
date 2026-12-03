@@ -78,9 +78,6 @@ for f in sorted(src.glob("*.dc.html")):
 {helmet}
 </head>
 <body>
-<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 16px;background:#FFF4DB;color:#6B4500;font:600 12px Inter,system-ui,sans-serif;border-bottom:1px solid #EFD18B">
-<span>Mockup {html.escape(label)}</span><a href="index.html" style="color:#6B4500">All mockups</a>
-</div>
 {body}
 </body>
 </html>
@@ -88,37 +85,6 @@ for f in sorted(src.glob("*.dc.html")):
     (out / f"{stem}.html").write_text(page)
     pages.append((label, stem))
 
-pages.sort()
-rows = "\n".join(
-    f'<li><a href="{stem}.html"><span>{html.escape(label[:2])}</span>{html.escape(label[3:])}</a></li>' for label, stem in pages)
-(out / "index.html").write_text(f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>ABMS · Screen mockups</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
-<style>
-body{{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}}
-main{{max-width:760px;margin:0 auto;padding:40px 20px 64px}}
-h1{{margin:0;font-size:30px}} p{{color:#5B6676;font-size:15px;line-height:1.5}}
-ul{{list-style:none;margin:24px 0 0;padding:0;background:#FFF;border:1px solid #DDE3EA;border-radius:10px}}
-li+li{{border-top:1px solid #EEF1F4}}
-li a{{display:flex;gap:14px;padding:13px 18px;color:#12355B;text-decoration:none;font-weight:600;font-size:15px}}
-li a:hover{{background:#EEF4FA}} li span{{color:#5B6676;font-weight:500;width:22px}}
-</style>
-</head>
-<body>
-<main>
-<h1>ABMS screen mockups</h1>
-<p>Static design mockups of all {len(pages)} screens. Names and figures are invented. The menus and buttons link between screens.
-For the working prototype, go to the <a href="/">clickable app</a>.</p>
-<ul>
-{rows}
-</ul>
-</main>
-</body>
-</html>
-""")
-print(f"exported {len(pages)} screens + index to {out}")
+# The site opens on the sign-in screen, like the live app would.
+(out / "index.html").write_text((out / "SignIn.html").read_text())
+print(f"exported {len(pages)} screens to {out}; index.html opens on Sign in")

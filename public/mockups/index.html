@@ -4,49 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>ABMS · Screen mockups</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<title>ABMS · Sign in</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
-main{max-width:760px;margin:0 auto;padding:40px 20px 64px}
-h1{margin:0;font-size:30px} p{color:#5B6676;font-size:15px;line-height:1.5}
-ul{list-style:none;margin:24px 0 0;padding:0;background:#FFF;border:1px solid #DDE3EA;border-radius:10px}
-li+li{border-top:1px solid #EEF1F4}
-li a{display:flex;gap:14px;padding:13px 18px;color:#12355B;text-decoration:none;font-weight:600;font-size:15px}
-li a:hover{background:#EEF4FA} li span{color:#5B6676;font-weight:500;width:22px}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,textarea,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0;cursor:pointer}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
 </style>
 </head>
 <body>
-<main>
-<h1>ABMS screen mockups</h1>
-<p>Static design mockups of all 24 screens. Names and figures are invented. The menus and buttons link between screens.
-For the working prototype, go to the <a href="/">clickable app</a>.</p>
-<ul>
-<li><a href="SignIn.html"><span>01</span>Sign in</a></li>
-<li><a href="ResetPassword.html"><span>02</span>Forgot / reset password</a></li>
-<li><a href="SpeakUp.html"><span>03</span>Speak-up form (anonymous)</a></li>
-<li><a href="ReportSubmitted.html"><span>04</span>Report submitted</a></li>
-<li><a href="CheckReport.html"><span>05</span>Check my report</a></li>
-<li><a href="Main.html"><span>06</span>Home / My tasks (line manager)</a></li>
-<li><a href="Policies.html"><span>07</span>Policies</a></li>
-<li><a href="PolicyRead.html"><span>08</span>Read &amp; acknowledge policy</a></li>
-<li><a href="MyDeclarations.html"><span>09</span>My declarations</a></li>
-<li><a href="NewDeclaration.html"><span>10</span>New declaration</a></li>
-<li><a href="DeclarationDetail.html"><span>11</span>Declaration detail + approve</a></li>
-<li><a href="DeclarationRegister.html"><span>12</span>Declarations register</a></li>
-<li><a href="RiskRegister.html"><span>13</span>Risk register</a></li>
-<li><a href="RiskDetail.html"><span>14</span>Risk detail + controls</a></li>
-<li><a href="ThirdParties.html"><span>15</span>Third parties</a></li>
-<li><a href="ThirdPartyDetail.html"><span>16</span>Third-party detail</a></li>
-<li><a href="DueDiligenceForm.html"><span>17</span>Due-diligence check</a></li>
-<li><a href="CaseList.html"><span>18</span>Cases</a></li>
-<li><a href="CaseDetail.html"><span>19</span>Case detail (investigator)</a></li>
-<li><a href="Dashboard.html"><span>20</span>Management dashboard</a></li>
-<li><a href="EvidencePack.html"><span>21</span>Evidence pack</a></li>
-<li><a href="PolicyManagement.html"><span>22</span>Policy management</a></li>
-<li><a href="Users.html"><span>23</span>Users</a></li>
-<li><a href="UserDetail.html"><span>24</span>User detail</a></li>
-</ul>
+<div style="min-height:760px;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;gap:10px;padding:20px 32px;background:#0F2A43;color:#FFFFFF">
+<div style="width:32px;height:32px;border-radius:8px;background:#E8B04B;color:#0F2A43;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">AB</div>
+<div style="font-weight:700">ABMS</div><div style="color:#B7C6D6;font-size:14px">· [Organisation name] anti-bribery management</div>
+</header>
+<main style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:48px 20px">
+<form class="card" style="width:100%;max-width:420px;padding:32px;display:flex;flex-direction:column;gap:18px">
+<div><h1 class="h">Sign in</h1><p class="sub">Use your work email.</p></div>
+<label class="f">Work email<input class="i" type="email" placeholder="name@company.com.my"></label>
+<label class="f">Password<input class="i" type="password" placeholder="••••••••"></label>
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox"> Keep me signed in</label>
+<a href="ResetPassword.html">Forgot password?</a>
+</div>
+<a class="btn" href="Main.html">Sign in</a>
+<div style="display:flex;align-items:center;gap:12px;color:#5B6676;font-size:13px"><span style="flex:1;height:1px;background:#DDE3EA"></span>or<span style="flex:1;height:1px;background:#DDE3EA"></span></div>
+<a class="btn2" href="Main.html">Sign in with Microsoft</a>
+</form>
+<div class="card" style="width:100%;max-width:420px;display:flex;gap:12px;align-items:center;justify-content:space-between;background:#FFF8E8;border-color:#F0D9A8">
+<div style="font-size:14px;line-height:1.45"><strong>Need to raise a concern?</strong><br><span class="m">No account needed. You can stay anonymous.</span></div>
+<a class="btn2" href="SpeakUp.html">Speak up</a>
+</div>
 </main>
+</div>
 </body>
 </html>
