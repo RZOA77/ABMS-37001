@@ -51,7 +51,7 @@ export function AppShell({ role, active, children }: { role: Role; active: NavKe
         </div>
         <nav className="nav" aria-label="Main">
           {items.map((n) => (
-            <Link key={n.k} to={navTo(n.k, n.to, role)} className={n.k === active ? 'on' : undefined} aria-current={n.k === active ? 'page' : undefined}>
+            <Link key={n.k} to={navTo(n.k, n.to, role)} activeOptions={{ exact: true }} activeProps={{}} className={n.k === active ? 'on' : undefined} aria-current={n.k === active ? 'page' : undefined}>
               {role === 'manager' && n.k === 'register' ? 'Team declarations' : n.label}
             </Link>
           ))}
