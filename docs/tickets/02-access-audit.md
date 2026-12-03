@@ -46,3 +46,9 @@ Doing this once, here, means tickets 03 onward reuse it instead of each inventin
 ## Not in this ticket
 - Sign-in, sessions, cookies, Origin checks: ticket 03. The access helpers take a user id; ticket 03 supplies it from the session.
 - User admin screens: ticket 04.
+
+## Carried forward to later tickets
+- **Ticket 03 (sign-in):** call `requireUser()` once per request and reuse the result. It reads the user and their roles in two queries, outside a transaction; a role revoked in between is a negligible window, but loading it twice per request would widen it (review finding 4).
+- **Ticket 04 (user admin):** refuse revoking the last current admin role, including your own, or decide a break-glass path. A revoked row is frozen, so only a new grant by another admin restores access (review finding 2).
+- **Ticket 04 (user admin):** narrow `GRANT UPDATE ON users` to the columns the user screens edit (for example `name`, `department_id`, `manager_id`, `active`, `deactivated_at`), so a raw update can't change `email` or `id` outside `audited()`. Or add audit triggers on `users` (review finding 3).
+- **Deploy (whichever ticket first deploys to Neon):** create `abms_app_login` on each branch as in the README, and point the app's `DATABASE_URL` at it. Until then, the database limits apply to the tests but not to a deployed app that connects as the owner.

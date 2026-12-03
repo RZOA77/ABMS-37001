@@ -84,3 +84,23 @@ $$;
 --> statement-breakpoint
 CREATE TRIGGER user_roles_freeze BEFORE UPDATE ON user_roles
   FOR EACH ROW EXECUTE FUNCTION abms_freeze_user_role();
+--> statement-breakpoint
+
+-- A grant with no grantor means "setup" (seed, first-admin bootstrap), which runs as the
+-- table owner. The app always names the admin who granted it, so a NULL from anyone
+-- else (the app's login, say) is refused: otherwise it would dodge the self-grant check.
+-- pg_has_role(..., 'USAGE') is true for the owner, roles that inherit it, and superusers.
+CREATE OR REPLACE FUNCTION abms_require_grantor() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.granted_by IS NULL AND NOT pg_has_role(
+       current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'USAGE') THEN
+    RAISE EXCEPTION 'user_roles: granted_by is required'
+      USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'user_roles_granted_by_required';
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER user_roles_require_grantor BEFORE INSERT ON user_roles
+  FOR EACH ROW EXECUTE FUNCTION abms_require_grantor();

@@ -165,6 +165,14 @@ describe('role history', () => {
     ).toBe('user_roles_not_self_granted')
   })
 
+  it('the app must name a grantor; only setup (the table owner) may leave it empty', async () => {
+    const jason = await userId('jason.wong@company.com.my')
+    expect(await attempt(app, (tx) => tx`insert into user_roles (user_id, role) values (${jason}, 'admin')`)).toBe(
+      'user_roles_granted_by_required',
+    )
+    expect(await attempt(owner, (tx) => tx`insert into user_roles (user_id, role) values (${jason}, 'admin')`)).toBe('OK')
+  })
+
   it('a revoked role cannot be un-revoked or re-dated, even by the owner', async () => {
     const jason = await userId('jason.wong@company.com.my')
     const siti = await userId('siti.aminah@company.com.my')
