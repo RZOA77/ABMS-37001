@@ -123,6 +123,19 @@ describe('seed', () => {
     }
   })
 
+  it('refuses an unmarked database, such as a brand-new empty production one', async () => {
+    const other = await createTestDatabase()
+    try {
+      await runMigrations(other.url)
+      const o = postgres(other.url, { max: 1, onnotice: () => {} })
+      await o.unsafe(`ALTER DATABASE "${new URL(other.url).pathname.slice(1)}" RESET abms.environment`)
+      await o.end()
+      await expect(seed(other.url)).rejects.toThrow(/isn't marked as development or preview/)
+    } finally {
+      await other.drop()
+    }
+  })
+
   it('refuses a database marked as production', async () => {
     const other = await createTestDatabase()
     try {
@@ -131,7 +144,7 @@ describe('seed', () => {
       const dbName = new URL(other.url).pathname.slice(1)
       await o.unsafe(`ALTER DATABASE "${dbName}" SET abms.environment = 'production'`)
       await o.end()
-      await expect(seed(other.url)).rejects.toThrow(/marked as production/)
+      await expect(seed(other.url)).rejects.toThrow(/marked 'production'/)
       const check = postgres(other.url, { max: 1, onnotice: () => {} })
       const [{ n }] = await check`select count(*)::int as n from users`
       await check.end()

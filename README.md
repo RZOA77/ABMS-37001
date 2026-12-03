@@ -43,11 +43,15 @@ only files under `src/server/` may open a connection.
 Never use `drizzle-kit push`. Neon branches: `production` for the live app only,
 `dev` for local work and Vercel previews.
 
-Mark the production database once, so the seed can never run on it even by mistake:
+The seed runs only on a database marked as development or preview. Mark yours once
+(the production database is never marked, so the seed can't run there):
 
 ```sql
-ALTER DATABASE neondb SET abms.environment = 'production';
+ALTER DATABASE abms_dev SET abms.environment = 'development';
 ```
+
+If you ran an earlier version of ticket 01 locally, drop and recreate your dev database:
+the first migration was rewritten before it reached any shared database.
 
 The `db:*` scripts and `drizzle-kit` read `.env` automatically.
 

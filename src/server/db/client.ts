@@ -17,7 +17,7 @@ export function db(): Db {
       // Serverless functions each hold their own small pool; Neon's pooler does the rest.
       max: 3,
       idle_timeout: 20,
-      connect_timeout: 10,
+      connect_timeout: 5,
       // Neon's pooled endpoint runs PgBouncer in transaction mode, which can't
       // keep named prepared statements between transactions.
       prepare: false,

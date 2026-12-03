@@ -25,17 +25,17 @@
 - **`user_roles` keeps history**: `id`, `granted_at`, `granted_by`, `revoked_at`, `revoked_by`. Revoking a role is an update, so ticket 02 can withhold the `DELETE` grant on every table as §5 requires.
 
 ## Review
-A different model reviewed the first version (different-model review, §10). Findings and what was done:
+A different model reviewed the first version (different-model review, §10), then re-reviewed the fixes and confirmed them. Findings and what was done:
 
 | # | Finding | Outcome |
 |---|---|---|
 | 1 | Migration check never failed (drizzle-kit breaks on an absolute `--out` and still exits 0) | **Fixed.** Relative scratch folder; output checked; a test proves it fails on drift. |
 | 2 | Scripts did nothing when the path had a space | **Fixed.** `pathToFileURL` / `fileURLToPath`; test runs from `my repo/`. |
 | 3 | `.env` not read by the scripts | **Fixed.** `tsx --env-file-if-exists=.env`; `drizzle.config.ts` loads it too. |
-| 4 | Seed could reach production from a laptop | **Fixed.** Also refuses a DB marked `abms.environment = 'production'` and any DB holding non-sample people. Tested. |
+| 4 | Seed could reach production from a laptop | **Fixed.** Runs only on a DB explicitly marked `abms.environment` = `development` or `preview` (allow-list, so a new unmarked production DB is refused), and refuses any DB holding non-sample people. Tested. |
 | 5 | Re-seed restored revoked roles and cleared managers | **Fixed.** Managers and roles only set for people added in that run. Tested. |
 | 6 | Revoking a role needed `DELETE` | **Fixed.** Role history columns (above). |
-| 13 | Health check hit the DB on every request; log lacked the error code | **Fixed.** 5-second cache; nested error code logged. |
+| 13 | Health check hit the DB on every request; log lacked the error code | **Fixed.** 5-second cache; nested error code logged; connect timeout 5 s to match. |
 | 14 | Lockfile churn | **Checked.** Vite, TanStack, React, Nitro and TypeScript versions unchanged. |
 | 15 | Test gaps | **Fixed.** Script entry points, drift check, role FK, revoke rules, cache; comment corrected. |
 | 7, 8, 10, 12 | Design points for later tickets | **Carried forward**, below. |
@@ -43,6 +43,7 @@ A different model reviewed the first version (different-model review, §10). Fin
 
 ## Carried forward to later tickets
 - **Ticket 02 (access and audit):** every access check must also require `users.active` and a role row with `revoked_at IS NULL`. Withhold `DELETE` on all tables from the app's DB role. The audit write helper also sets `updated_at`.
+- **Ticket 02, role history can't be rewritten (re-review finding):** today `revoked_at` can be set back to null and `granted_by` changed. Give the app role `UPDATE (revoked_at, revoked_by)` only on `user_roles`, plus a trigger refusing any change once `revoked_at` is set. Decide whether self-grant (`granted_by = user_id`) is forbidden outside setup.
 - **Ticket 03 (sign-in):** the auth library must use our `users` table and UUID ids (or keep credentials in its own table keyed by `users.id`).
 - **Ticket 04 (user admin):** refuse a line manager that creates a loop (A manages B, B manages A); decide whether a user may have no current role (the seed gives everyone `staff`); when deactivating a line manager, move their pending approvals and reports as the Users screen says.
 
