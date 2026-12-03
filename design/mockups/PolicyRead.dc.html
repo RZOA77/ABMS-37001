@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Read and acknowledge policy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.m{color:#5B6676}
+.ln{height:10px;border-radius:4px;background:#E6EAEF}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:980px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="staff" active="policies" hint-size="100%,980px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<a href="Policies.dc.html" style="font-size:14px">← Policies</a>
+<div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end">
+<div><h1 class="h">Anti-Bribery and Corruption Policy</h1><p class="m" style="margin:6px 0 0;font-size:14px">Version 3.0 · effective 1 Dec 2026 · owner: Compliance · 12 pages</p></div>
+<a class="btn2" href="#">Download PDF</a>
+</div>
+<section class="card" style="background:#EEF4FA;border-color:#CFE0F0">
+<h2 style="margin:0 0 6px;font-size:15px">What's changed since v2.4</h2>
+<p style="margin:0;font-size:14px;line-height:1.5">[Short summary of the changes, written by the compliance officer when the version is published.]</p>
+</section>
+<section class="card" style="height:440px;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:32px 40px">
+<div class="m" style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Policy document · page 1 of 12</div>
+<div style="font-size:18px;font-weight:700">1. Purpose and scope</div>
+<div class="ln" style="width:96%"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:60%"></div>
+<div style="font-size:18px;font-weight:700;margin-top:10px">2. Zero tolerance for bribery</div>
+<div class="ln" style="width:94%"></div><div class="ln" style="width:97%"></div><div class="ln" style="width:72%"></div>
+<div style="font-size:18px;font-weight:700;margin-top:10px">3. Gifts, hospitality and donations</div>
+<div class="ln" style="width:90%"></div><div class="ln" style="width:95%"></div><div class="ln" style="width:83%"></div><div class="ln" style="width:40%"></div>
+</section>
+<section class="card" style="display:flex;flex-direction:column;gap:16px;border-color:#12355B;border-width:2px">
+<label style="display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.5"><input type="checkbox" style="width:20px;height:20px;margin-top:2px;flex:none"><span>I have read and understood the Anti-Bribery and Corruption Policy v3.0, and I will comply with it.</span></label>
+<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+<a class="btn" href="Policies.dc.html">Acknowledge</a>
+<span class="m" style="font-size:13px">Recorded as: Aisyah Rahman · v3.0 · today's date and time</span>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

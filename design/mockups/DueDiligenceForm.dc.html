@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Due-diligence check</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,textarea{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) 190px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #EEF1F4;font-size:14px}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1060px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="compliance" active="thirdparties" hint-size="100%,1060px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<a href="ThirdPartyDetail.dc.html" style="font-size:14px">← Borneo Permit Services</a>
+<div><h1 class="h">Due-diligence check</h1><p class="sub">Borneo Permit Services · agent · started 1 Dec 2026 by Priya Nair · 4 of 7 done</p></div>
+<form class="card" style="padding:8px 28px 20px">
+<div class="row m" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em"><span>Check</span><span>Result</span><span>Note or evidence</span></div>
+<div class="row"><span>Company registration confirmed (SSM)</span><select class="i" aria-label="Result"><option>Done · clear</option></select><input class="i" value="SSM-profile.pdf attached" aria-label="Note"></div>
+<div class="row"><span>Owners and directors identified</span><select class="i" aria-label="Result"><option>Done · clear</option></select><input class="i" value="Sole owner; ID verified" aria-label="Note"></div>
+<div class="row"><span>Sanctions and watch-list screening</span><select class="i" aria-label="Result"><option>Done · clear</option></select><input class="i" value="No matches, 1 Dec 2026" aria-label="Note"></div>
+<div class="row"><span>Adverse media search</span><select class="i" aria-label="Result" style="border-color:#C2410C;color:#8A3B0B"><option>Done · issue found</option></select><input class="i" value="2022 news report of council permit probe" aria-label="Note"></div>
+<div class="row"><span>Links to public officials or politically exposed persons</span><select class="i" aria-label="Result"><option>Not done</option></select><input class="i" placeholder="Add a note" aria-label="Note"></div>
+<div class="row"><span>References from other clients</span><select class="i" aria-label="Result"><option>Not done</option></select><input class="i" placeholder="Add a note" aria-label="Note"></div>
+<div class="row" style="border-bottom:0"><span>Fee is reasonable for the work</span><select class="i" aria-label="Result"><option>Not done</option></select><input class="i" placeholder="Add a note" aria-label="Note"></div>
+</form>
+<form class="card" style="display:flex;flex-direction:column;gap:16px;padding:28px">
+<label class="f">Findings<textarea class="i" rows="3" style="resize:vertical">Adverse media from 2022 needs follow-up before approval: ask the agent for an explanation and check the outcome of the probe.</textarea></label>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<label class="f">Risk rating<select class="i"><option>High</option><option>Medium</option><option>Low</option></select></label>
+<label class="f">Send for approval to <span class="m" style="font-weight:400;font-size:13px">Can't be you</span><select class="i"><option>Lim Wei Ming · Top management</option></select></label>
+</div>
+<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #EEF1F4;padding-top:16px">
+<a class="btn2" href="ThirdPartyDetail.dc.html">Save draft</a>
+<a class="btn" href="ThirdPartyDetail.dc.html" aria-disabled="true" style="opacity:.55">Submit for approval</a>
+</div>
+<p class="m" style="margin:0;font-size:13px;text-align:right">All 7 checks must be done before you can submit.</p>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

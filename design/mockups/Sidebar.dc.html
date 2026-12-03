@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing:border-box;width:100%;background:#0F2A43;color:#E6EDF5;padding:24px 14px;display:flex;flex-direction:column;gap:28px;font-family:Inter,system-ui,sans-serif">
+<div style="display:flex;gap:10px;align-items:center;padding:0 8px">
+<div style="width:34px;height:34px;border-radius:8px;background:#E8B04B;color:#0F2A43;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">AB</div>
+<div><div style="font-weight:700;font-size:16px;color:#FFFFFF">ABMS</div><div style="font-size:12px;color:#B7C6D6">[Organisation name]</div></div>
+</div>
+<nav aria-label="Main" style="display:flex;flex-direction:column;gap:2px">
+<sc-for list="{{items}}" as="item" hint-placeholder-count="6">
+<sc-if value="{{item.on}}" hint-placeholder-val="{{false}}"><a href="{{item.href}}" aria-current="page" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;background:#1E4468;color:#FFFFFF;font-weight:600;font-size:14px;text-decoration:none">{{item.label}}</a></sc-if>
+<sc-if value="{{item.off}}" hint-placeholder-val="{{true}}"><a href="{{item.href}}" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">{{item.label}}</a></sc-if>
+</sc-for>
+</nav>
+<div style="margin-top:auto;border-top:1px solid #24496D;padding:16px 8px 0;display:flex;flex-direction:column;gap:4px">
+<div style="font-weight:600;font-size:14px;color:#FFFFFF">{{userName}}</div>
+<div style="font-size:12px;color:#B7C6D6">{{roleLabel}}</div>
+<a href="SignIn.dc.html" style="margin-top:8px;font-size:13px;color:#C9D6E3">Sign out</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"role":{"editor":"enum","options":["staff","manager","compliance","investigator","management","admin"],"default":"compliance"},"active":{"editor":null,"default":"home"},"$preview":{"width":240,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const role = this.props.role ?? 'compliance';
+    const active = this.props.active ?? 'home';
+    const all = [
+      { k: 'home', l: 'Home', h: 'Main.dc.html', r: '*' },
+      { k: 'mydecl', l: 'My declarations', h: 'MyDeclarations.dc.html', r: 'staff manager compliance investigator management' },
+      { k: 'register', l: role === 'manager' ? 'Team declarations' : 'Declarations register', h: 'DeclarationRegister.dc.html', r: 'manager compliance' },
+      { k: 'risks', l: 'Risk register', h: 'RiskRegister.dc.html', r: 'compliance management' },
+      { k: 'thirdparties', l: 'Third parties', h: 'ThirdParties.dc.html', r: 'compliance' },
+      { k: 'cases', l: 'Cases', h: 'CaseList.dc.html', r: 'compliance investigator' },
+      { k: 'dashboard', l: 'Dashboard', h: 'Dashboard.dc.html', r: 'compliance management' },
+      { k: 'evidence', l: 'Evidence pack', h: 'EvidencePack.dc.html', r: 'compliance management' },
+      { k: 'policies', l: 'Policies', h: 'Policies.dc.html', r: '*' },
+      { k: 'policyadmin', l: 'Policy management', h: 'PolicyManagement.dc.html', r: 'compliance' },
+      { k: 'users', l: 'Users', h: 'Users.dc.html', r: 'admin compliance' }
+    ];
+    const items = all
+      .filter((i) => i.r === '*' || i.r.split(' ').includes(role))
+      .map((i) => ({ label: i.l, href: i.h, on: i.k === active, off: i.k !== active }));
+    const names = { staff: 'Aisyah Rahman', manager: 'Daniel Tan', compliance: 'Priya Nair', investigator: 'Hafiz Ismail', management: 'Lim Wei Ming', admin: 'Siti Aminah' };
+    const labels = { staff: 'Staff', manager: 'Line manager', compliance: 'Compliance officer', investigator: 'Investigator', management: 'Top management', admin: 'Administrator' };
+    return { items, userName: names[role], roleLabel: labels[role] };
+  }
+}
+</script>
+</body>
+</html>

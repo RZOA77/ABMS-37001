@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Check my report</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1C2430;background:#FBFAF7}
+a{color:#1F4F46}a:hover{color:#123A33}
+input,textarea,button{font:inherit}
+.card{background:#FFF;border:1px solid #E4E0D8;border-radius:12px;padding:24px 28px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#1F4F46;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #BDB7AC;border-radius:8px;background:#FFF;font-weight:400;color:#1C2430;box-sizing:border-box;width:100%}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;margin-top:3px}
+.hint{color:#5E6570;font-size:13px;font-weight:400}
+</style>
+</helmet>
+<div style="min-height:980px">
+<header style="max-width:900px;margin:0 auto;padding:28px 20px 8px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+<div style="font-weight:700;font-size:15px">[Organisation name] · Speak up</div>
+<a href="SpeakUp.dc.html" style="font-size:14px;font-weight:600">Raise a new concern</a>
+</header>
+<main style="max-width:900px;margin:0 auto;padding:12px 20px 48px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<form class="card" style="flex:1 1 280px;display:flex;flex-direction:column;gap:16px">
+<h1 style="margin:0;font-size:24px">Check my report</h1>
+<label class="f">Reference code<input class="i" value="SU-7K4Q-29XM" style="font-family:ui-monospace,monospace"></label>
+<label class="f">Passphrase<input class="i" type="password" value="harbour-lantern-seven-orchid"></label>
+<a class="btn" href="#status">View report</a>
+<p class="hint" style="margin:0;line-height:1.45">After 5 wrong tries this code is locked for 15 minutes. Lost your passphrase? Raise a new concern and mention your reference code.</p>
+</form>
+<section id="status" class="card" style="flex:999 1 420px;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+<h2 style="margin:0;font-size:20px">SU-7K4Q-29XM</h2>
+<span style="padding:4px 12px;border-radius:999px;background:#E0ECFF;color:#1E3A8A;font-size:13px;font-weight:600">Under investigation</span>
+</div>
+<ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-size:14px">
+<li style="display:flex;gap:12px"><span class="dot" style="background:#1F4F46"></span><span><strong>Received</strong> <span class="hint">· 3 Dec 2026</span></span></li>
+<li style="display:flex;gap:12px"><span class="dot" style="background:#1F4F46"></span><span><strong>Investigator assigned</strong> <span class="hint">· 5 Dec 2026</span></span></li>
+<li style="display:flex;gap:12px"><span class="dot" style="background:#FFF;border:3px solid #1F4F46;box-sizing:border-box"></span><span><strong>Under investigation</strong> <span class="hint">· now</span></span></li>
+<li style="display:flex;gap:12px"><span class="dot" style="background:#E4E0D8"></span><span style="color:#5E6570">Closed</span></li>
+</ol>
+<div style="border-top:1px solid #ECE8E0;padding-top:18px;display:flex;flex-direction:column;gap:12px">
+<h3 style="margin:0;font-size:16px">Messages</h3>
+<div style="background:#F3F1EC;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.5"><div class="hint" style="margin-bottom:4px">Investigator · 8 Dec 2026</div>Thank you for raising this. Can you tell us roughly how much was offered, and whether it was in cash or another form?</div>
+<label class="f">Your reply <span class="hint">Don't include your name if you want to stay anonymous.</span><textarea class="i" rows="4" style="resize:vertical"></textarea></label>
+<div><button class="btn" type="button">Send reply</button></div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Policies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,textarea,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pend{background:#FEF3C7;color:#8A3B0B}.ok{background:#DCFCE7;color:#14532D}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:14px 12px;border-bottom:1px solid #EEF1F4;vertical-align:middle}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:820px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="staff" active="policies" hint-size="100%,820px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+<div><h1 class="h">Policies</h1><p class="sub">Read each policy and confirm you understand it. Your acknowledgement is recorded with the version and date.</p></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<input class="i" type="search" placeholder="Search policies" aria-label="Search policies" style="flex:1 1 280px;max-width:420px">
+<select class="i" aria-label="Filter by status"><option>All statuses</option><option>To acknowledge</option><option>Acknowledged</option></select>
+</div>
+<section class="card" style="padding:4px 12px 8px">
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr><th>Policy</th><th>Version</th><th>Effective</th><th>Your status</th><th></th></tr></thead>
+<tbody>
+<tr><td style="font-weight:600">Anti-Bribery and Corruption Policy</td><td>v3.0</td><td>1 Dec 2026</td><td><span class="b pend">To acknowledge</span></td><td><a href="PolicyRead.dc.html" style="font-weight:600">Read and acknowledge</a></td></tr>
+<tr><td style="font-weight:600">Gifts, Hospitality and Donations Procedure</td><td>v2.1</td><td>1 Jul 2026</td><td><span class="b ok">Acknowledged</span> <span class="m" style="font-size:13px">3 Jul 2026</span></td><td><a href="PolicyRead.dc.html">View</a></td></tr>
+<tr><td style="font-weight:600">Whistleblowing Policy</td><td>v1.4</td><td>15 Mar 2026</td><td><span class="b ok">Acknowledged</span> <span class="m" style="font-size:13px">20 Mar 2026</span></td><td><a href="PolicyRead.dc.html">View</a></td></tr>
+<tr><td style="font-weight:600">Third-Party Due Diligence Procedure</td><td>v1.2</td><td>1 Feb 2026</td><td><span class="b ok">Acknowledged</span> <span class="m" style="font-size:13px">4 Feb 2026</span></td><td><a href="PolicyRead.dc.html">View</a></td></tr>
+<tr><td style="font-weight:600">Conflict of Interest Policy</td><td>v2.0</td><td>1 Jan 2026</td><td><span class="b ok">Acknowledged</span> <span class="m" style="font-size:13px">6 Jan 2026</span></td><td><a href="PolicyRead.dc.html">View</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

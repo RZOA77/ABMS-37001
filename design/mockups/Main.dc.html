@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,textarea,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0;cursor:pointer}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pend{background:#FEF3C7;color:#8A3B0B}.ok{background:#DCFCE7;color:#14532D}.no{background:#FEE2E2;color:#8B1A1A}.note{background:#E0E7FF;color:#312E81}.gray{background:#E9EDF1;color:#3C4757}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:880px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="manager" active="home" hint-size="100%,880px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end">
+<div><h1 class="h">Good afternoon, Daniel</h1><p class="sub">Here is what needs your attention today.</p></div>
+<a class="btn" href="NewDeclaration.dc.html">Declare gift or hospitality</a>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Awaiting your approval</div><div style="font-size:32px;font-weight:700;margin-top:6px">2</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">Policies to acknowledge</div><div style="font-size:32px;font-weight:700;margin-top:6px">1</div></div>
+<div class="card"><div class="m" style="font-size:13px;font-weight:600">My open declarations</div><div style="font-size:32px;font-weight:700;margin-top:6px">1</div></div>
+</div>
+<section class="card" style="padding:0">
+<div style="padding:18px 24px 6px"><h2 style="margin:0;font-size:17px">Awaiting your approval</h2><p class="sub">Your team's declarations above the RM 300 limit. You can't approve your own.</p></div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>Declarant</th><th>Item</th><th>Value</th><th>Date</th><th>Status</th><th></th></tr></thead>
+<tbody>
+<tr><td>Aisyah Rahman</td><td>Dinner hosted by Example Logistics Sdn Bhd<div class="m" style="font-size:13px">Hospitality · received</div></td><td>RM 480.00</td><td>28 Nov 2026</td><td><span class="b pend">Pending</span></td><td><a href="DeclarationDetail.dc.html" style="font-weight:600">Review</a></td></tr>
+<tr><td>Kumar Selvam</td><td>Festive hamper from Contoh Engineering Sdn Bhd<div class="m" style="font-size:13px">Gift · received</div></td><td>RM 350.00</td><td>26 Nov 2026</td><td><span class="b pend">Pending</span></td><td><a href="DeclarationDetail.dc.html" style="font-weight:600">Review</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<section class="card" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+<h2 style="margin:0;font-size:17px">Policy to acknowledge</h2>
+<div><div style="font-weight:600">Anti-Bribery and Corruption Policy · v3.0</div><div class="m" style="font-size:14px">Effective 1 Dec 2026 · about 8 minutes to read</div></div>
+<a class="btn2" href="PolicyRead.dc.html">Read and acknowledge</a>
+</section>
+<section class="card" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+<h2 style="margin:0;font-size:17px">Seen something wrong?</h2>
+<p class="m" style="margin:0;font-size:14px;line-height:1.5">Raise a concern about bribery or misconduct. You can stay anonymous, and retaliation is not tolerated.</p>
+<a class="btn2" href="SpeakUp.dc.html">Speak up</a>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

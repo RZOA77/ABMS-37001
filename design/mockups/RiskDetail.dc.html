@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Risk detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,textarea{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.hi{background:#FEE2E2;color:#8B1A1A}.md{background:#FEF3C7;color:#8A3B0B}.lo{background:#DCFCE7;color:#14532D}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:980px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="compliance" active="risks" hint-size="100%,980px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<a href="RiskRegister.dc.html" style="font-size:14px">← Risk register</a>
+<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="m" style="font-weight:600">R-01</span><h1 class="h">Kickbacks in supplier selection</h1><span class="b hi">High</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<form class="card" style="flex:999 1 460px;display:flex;flex-direction:column;gap:16px;padding:28px">
+<label class="f">Description<textarea class="i" rows="3" style="resize:vertical">Staff involved in choosing suppliers are offered payments or favours in return for awarding contracts or approving inflated invoices.</textarea></label>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<label class="f">Area<select class="i"><option>Procurement</option></select></label>
+<label class="f">Owner<select class="i"><option>Aisyah Rahman</option></select></label>
+<label class="f">Likelihood (1–5)<select class="i"><option>4 · Likely</option></select></label>
+<label class="f">Impact (1–5)<select class="i"><option>4 · Major</option></select></label>
+<label class="f">Next review<input class="i" value="15 Nov 2026"></label>
+<label class="f">Status<select class="i"><option>Open</option><option>Accepted</option><option>Retired</option></select></label>
+</div>
+<div style="display:flex;justify-content:flex-end"><a class="btn" href="RiskRegister.dc.html">Save changes</a></div>
+</form>
+<aside class="card" style="flex:1 1 240px;display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:15px">Rating</h2>
+<div style="font-size:14px">Likelihood 4 × impact 4</div>
+<div style="font-size:34px;font-weight:700;color:#8B1A1A">16 · High</div>
+<div class="m" style="font-size:13px;line-height:1.45">High is 12 or more, medium 6–11, low 5 or less. Worked out by the system, not typed in.</div>
+<div style="margin-top:6px;padding:10px 12px;border-radius:8px;background:#FEE2E2;color:#8B1A1A;font-size:13px;font-weight:600">Review overdue since 15 Nov 2026</div>
+</aside>
+</div>
+<section class="card" style="padding:18px 12px 8px">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:0 12px 6px"><h2 style="margin:0;font-size:16px">Controls</h2><a class="btn2" href="#">Add control</a></div>
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr><th>Control</th><th>Owner</th><th>Effectiveness</th><th>Last tested</th></tr></thead>
+<tbody>
+<tr><td>Three quotes needed above RM 50,000</td><td>Aisyah Rahman</td><td><span class="b lo">Effective</span></td><td>2 Sep 2026</td></tr>
+<tr><td>Conflict-of-interest declaration by tender panel</td><td>Priya Nair</td><td><span class="b lo">Effective</span></td><td>2 Sep 2026</td></tr>
+<tr><td>Due diligence before a new supplier is approved</td><td>Priya Nair</td><td><span class="b md">Partly effective</span></td><td>15 Jul 2026</td></tr>
+<tr><td>Finance checks invoice against purchase order</td><td>Jason Wong</td><td><span class="b lo">Effective</span></td><td>1 Aug 2026</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

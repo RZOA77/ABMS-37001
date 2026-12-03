@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · User detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.btnr{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#8B1A1A;border:1px solid #E3A5A5;font-weight:600;font-size:14px}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.role{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #DDE3EA;border-radius:8px;font-size:14px;line-height:1.4}
+.hint{font-weight:400;color:#5B6676;font-size:13px}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:900px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="admin" active="users" hint-size="100%,900px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<a href="Users.dc.html" style="font-size:14px">← Users</a>
+<h1 class="h">Daniel Tan</h1>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<form class="card" style="flex:999 1 460px;display:flex;flex-direction:column;gap:16px;padding:28px">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<label class="f">Full name<input class="i" value="Daniel Tan"></label>
+<label class="f">Work email<input class="i" value="daniel.tan@company.com.my"></label>
+<label class="f">Department<select class="i"><option>Procurement</option></select></label>
+<label class="f">Line manager<select class="i"><option>Lim Wei Ming</option></select></label>
+</div>
+<fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px">
+<legend style="font-size:14px;font-weight:600;margin-bottom:8px">Roles</legend>
+<label class="role"><input type="checkbox" checked disabled style="margin-top:3px"><span><strong>Staff</strong><br><span class="hint">Everyone has this. Declare, acknowledge policies.</span></span></label>
+<label class="role"><input type="checkbox" checked style="margin-top:3px"><span><strong>Line manager</strong><br><span class="hint">Approves declarations from their direct reports.</span></span></label>
+<label class="role"><input type="checkbox" style="margin-top:3px"><span><strong>Compliance officer</strong><br><span class="hint">Runs the registers, assigns cases, exports evidence.</span></span></label>
+<label class="role"><input type="checkbox" style="margin-top:3px"><span><strong>Investigator</strong><br><span class="hint">Sees only cases assigned to them.</span></span></label>
+<label class="role"><input type="checkbox" style="margin-top:3px"><span><strong>Top management</strong><br><span class="hint">Dashboard and approvals for high-risk third parties.</span></span></label>
+</fieldset>
+<div style="display:flex;justify-content:flex-end"><a class="btn" href="Users.dc.html">Save changes</a></div>
+</form>
+<aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:16px">
+<section class="card" style="display:flex;flex-direction:column;gap:10px;font-size:14px">
+<h2 style="margin:0;font-size:15px">Account</h2>
+<div><span class="m">Status:</span> Active</div>
+<div><span class="m">Last sign-in:</span> 3 Dec 2026, 08:41</div>
+<div><span class="m">Two-step sign-in:</span> On</div>
+<button class="btn2" type="button">Send password reset link</button>
+</section>
+<section class="card" style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:15px">Deactivate</h2>
+<p class="m" style="margin:0;font-size:13px;line-height:1.45">Stops sign-in straight away. All their declarations, approvals and history stay on record. Pending approvals move to their manager.</p>
+<button class="btnr" type="button">Deactivate Daniel</button>
+</section>
+<p class="m" style="margin:0;font-size:13px;line-height:1.45">As an administrator you manage accounts only. You can't see cases, declarations or reporter identity.</p>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

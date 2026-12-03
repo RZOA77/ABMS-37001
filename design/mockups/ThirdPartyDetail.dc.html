@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Third-party detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.hi{background:#FEE2E2;color:#8B1A1A}.pend{background:#FEF3C7;color:#8A3B0B}.ok{background:#DCFCE7;color:#14532D}.flag{background:#FFF;color:#8B1A1A;border:1px solid #E3A5A5}
+.dl{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px 16px;margin:0;font-size:14px}.dl dt{color:#5B6676;font-weight:600}.dl dd{margin:0}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1000px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="compliance" active="thirdparties" hint-size="100%,1000px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<a href="ThirdParties.dc.html" style="font-size:14px">← Third parties</a>
+<div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end">
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h1 class="h">Borneo Permit Services</h1><span class="b hi">High risk</span><span class="b pend">Pending approval</span></div>
+<div style="display:flex;gap:10px"><a class="btn2" href="#">Edit details</a><a class="btn" href="DueDiligenceForm.dc.html">Continue due-diligence check</a></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<section class="card" style="flex:999 1 460px;padding:28px">
+<dl class="dl">
+<dt>Registration no.</dt><dd>SA0123456-X (sole proprietorship)</dd>
+<dt>Type</dt><dd>Agent</dd>
+<dt>What they do for us</dt><dd style="line-height:1.5">Prepare and submit building and operating permit applications to local councils in Sabah.</dd>
+<dt>Deals with public officials</dt><dd><span class="b flag">Yes, on our behalf</span></dd>
+<dt>Owners</dt><dd>[Owner name] · 100%</dd>
+<dt>Main contact</dt><dd>[Contact name] · [email]</dd>
+<dt>Proposed fee</dt><dd>RM 4,500.00 per application</dd>
+<dt>Requested by</dt><dd>Ravi Chandran · Operations</dd>
+<dt>Linked risk</dt><dd><a href="RiskDetail.dc.html">R-02 Facilitation payments for permits</a></dd>
+</dl>
+</section>
+<aside class="card" style="flex:1 1 260px;display:flex;flex-direction:column;gap:10px;background:#FFFBF0;border-color:#EFD18B">
+<h2 style="margin:0;font-size:15px">Before approval</h2>
+<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">
+<li>Due-diligence check completed</li>
+<li>Anti-bribery clause in the contract</li>
+<li>Approved by someone other than the person who did the check</li>
+</ul>
+<div class="m" style="font-size:13px">High-risk agents are re-checked every year.</div>
+</aside>
+</div>
+<section class="card" style="padding:18px 12px 8px">
+<h2 style="margin:0;padding:0 12px 6px;font-size:16px">Due-diligence checks</h2>
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr><th>Started</th><th>Done by</th><th>Result</th><th>Approved by</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>1 Dec 2026</td><td>Priya Nair</td><td class="m">—</td><td class="m">—</td><td><span class="b pend">In progress · 4 of 7 checks</span></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="card">
+<h2 style="margin:0 0 10px;font-size:16px">Documents</h2>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px">
+<li><a href="#">SSM-profile.pdf</a> <span class="m">· uploaded 1 Dec 2026</span></li>
+<li><a href="#">Signed-ABC-declaration.pdf</a> <span class="m">· uploaded 2 Dec 2026</span></li>
+</ul>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

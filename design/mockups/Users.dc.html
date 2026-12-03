@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABMS · Users</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;margin:0 4px 4px 0}
+.r{background:#E9EDF1;color:#3C4757}.ok{background:#DCFCE7;color:#14532D}.off{background:#FEE2E2;color:#8B1A1A}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:880px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;color:#14202E;box-sizing:border-box}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px}.m{color:#5B6676}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:860px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><dc-import name="Sidebar" role="admin" active="users" hint-size="100%,860px"></dc-import></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end">
+<div><h1 class="h">Users</h1><p class="sub">240 active · 6 deactivated. Users are deactivated, never deleted.</p></div>
+<div style="display:flex;gap:10px"><a class="btn2" href="#">Import CSV</a><a class="btn" href="UserDetail.dc.html">Invite user</a></div>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<input class="i" type="search" placeholder="Search name or email" aria-label="Search" style="flex:1 1 260px">
+<select class="i" aria-label="Role"><option>All roles</option><option>Staff</option><option>Line manager</option><option>Compliance officer</option><option>Investigator</option><option>Top management</option><option>Administrator</option></select>
+<select class="i" aria-label="Status"><option>Active</option><option>Deactivated</option><option>All</option></select>
+</div>
+<section class="card" style="padding:4px 12px 8px">
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr><th>Name</th><th>Department</th><th>Manager</th><th>Roles</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><a href="UserDetail.dc.html" style="font-weight:600">Aisyah Rahman</a><div class="m" style="font-size:13px">aisyah.rahman@company.com.my</div></td><td>Procurement</td><td>Daniel Tan</td><td><span class="b r">Staff</span></td><td><span class="b ok">Active</span></td></tr>
+<tr><td><a href="UserDetail.dc.html" style="font-weight:600">Daniel Tan</a><div class="m" style="font-size:13px">daniel.tan@company.com.my</div></td><td>Procurement</td><td>Lim Wei Ming</td><td><span class="b r">Staff</span><span class="b r">Line manager</span></td><td><span class="b ok">Active</span></td></tr>
+<tr><td><a href="UserDetail.dc.html" style="font-weight:600">Priya Nair</a><div class="m" style="font-size:13px">priya.nair@company.com.my</div></td><td>Compliance</td><td>Lim Wei Ming</td><td><span class="b r">Staff</span><span class="b r">Compliance officer</span></td><td><span class="b ok">Active</span></td></tr>
+<tr><td><a href="UserDetail.dc.html" style="font-weight:600">Hafiz Ismail</a><div class="m" style="font-size:13px">hafiz.ismail@company.com.my</div></td><td>Internal audit</td><td>Lim Wei Ming</td><td><span class="b r">Staff</span><span class="b r">Investigator</span></td><td><span class="b ok">Active</span></td></tr>
+<tr><td><a href="UserDetail.dc.html" style="font-weight:600">Lim Wei Ming</a><div class="m" style="font-size:13px">weiming.lim@company.com.my</div></td><td>Executive</td><td class="m">—</td><td><span class="b r">Staff</span><span class="b r">Top management</span></td><td><span class="b ok">Active</span></td></tr>
+<tr><td><a href="UserDetail.dc.html" style="font-weight:600">Farid Hassan</a><div class="m" style="font-size:13px">farid.hassan@company.com.my</div></td><td>Operations</td><td>Ravi Chandran</td><td><span class="b r">Staff</span></td><td><span class="b off">Deactivated</span></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
