@@ -8,6 +8,12 @@ export const Route = createFileRoute('/api/auth/$')({
     handlers: {
       GET: ({ request }) => handleAuthRequest(auth(), request),
       POST: ({ request }) => handleAuthRequest(auth(), request),
+      // Not used, but answered here (404 from the allow-list) rather than falling through
+      // to the page renderer (review nit N4).
+      PUT: ({ request }) => handleAuthRequest(auth(), request),
+      PATCH: ({ request }) => handleAuthRequest(auth(), request),
+      DELETE: ({ request }) => handleAuthRequest(auth(), request),
+      OPTIONS: ({ request }) => handleAuthRequest(auth(), request),
     },
   },
 })

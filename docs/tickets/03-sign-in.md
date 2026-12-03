@@ -82,3 +82,23 @@ feature after it can rely on `requireUser()`.
 - **Operations (whichever ticket adds scheduled jobs):** purge `rate_limits` rows whose window has passed, and expired
   `auth_sessions` and `auth_verifications` rows. Nothing removes them today, so random emails or IPs grow the table
   (review finding 4).
+
+## Review
+**Reviewer:** `ticket-reviewer` instructions on Sonnet (run as a general-purpose agent on Sonnet following
+`.claude/agents/ticket-reviewer.md`, because the named agent type wasn't available in this session).
+**Rounds:** 3. **Final verdict:** PASS (round 1: CHANGES NEEDED, round 2: CHANGES NEEDED).
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | "Keep me signed in" off: the 8-hour cap lived only in a second cookie; a request with the session cookie alone was refreshed to 14 days | should-fix | **Fixed.** `auth_sessions.expires_cap`, which `abms_app` can't update, plus a trigger that holds `expires_at` under it (migration 0005). Tested by replaying the token alone and by a raw 30-day update as `abms_app`. |
+| 2 | `safeReturnPath` checked the input, not the normalised path: `/.//evil.example` came back as `//evil.example` | should-fix | **Fixed.** The normalised path is checked. Five dot-segment variants tested. |
+| 3 | Deactivation doesn't end sessions; an old cookie works again after reactivation | carry-forward | **Carried forward to ticket 04.** |
+| 4 | Nothing purges `rate_limits`, expired sessions or reset tokens | carry-forward | **Carried forward to operations.** |
+| 5 | Per-IP limits trust IP headers that only Vercel sets | carry-forward | **Carried forward to deploy.** |
+| 6 | Notes said middleware loads the viewer; it is `requireViewer()`, memoised per request | nit | **Fixed** (notes corrected). |
+| 7 | All of `/api/` was public | nit | **Fixed.** Only `/api/health` and `/api/auth/`. `/invite` stays public (answered above). |
+| 8 | Anyone can lock an email out of sign-in for 15 minutes | nit | **Answered** above: accepted trade-off. |
+| N1 | `/change-password` created a fresh, uncapped 14-day session | should-fix | **Fixed.** Endpoint no longer served (see N2). |
+| N2 | Better Auth endpoints ABMS didn't design for were live, with no audit or rate limit: `update-user` let anyone rename themselves | should-fix | **Fixed.** The handler serves an allow-list of five endpoints and returns 404 for the rest; Better Auth's `disabledPaths` is a second layer. Tested with 16 endpoints while signed in. |
+| N3 | An omitted `rememberMe` counted as "remember" | nit | **Fixed.** Long only for an explicit `true` on sign-in. Tested. |
+| N4 | PUT, PATCH, DELETE, OPTIONS on `/api/auth/*` returned the page shell (200) | nit | **Fixed.** Answered by the allow-list: 404 (403 without Origin). Checked with curl. |
