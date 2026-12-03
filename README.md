@@ -36,7 +36,7 @@ only files under `src/server/` may open a connection.
 | Command | What it does |
 |---|---|
 | `npm run db:generate` | Writes a new SQL migration in `drizzle/` from changes to `schema.ts`. Read the SQL before committing it. |
-| `npm run db:migrate` | Applies pending migrations to `DATABASE_URL`. |
+| `npm run db:migrate` | Applies pending migrations, as `MIGRATION_DATABASE_URL` if set, else `DATABASE_URL`. |
 | `npm run db:seed` | Loads the sample people. Needs `ABMS_ALLOW_SEED=1`. Refuses production (see below) and any database that already holds real people. Safe to re-run: only adds missing sample people, never undoes later changes. |
 | `npm run db:check` | Fails if `schema.ts` has changes with no migration. Runs in CI. |
 
@@ -49,6 +49,26 @@ The seed runs only on a database marked as development or preview. Mark yours on
 ```sql
 COMMENT ON DATABASE abms_dev IS 'abms.environment=development';
 ```
+
+### The app's database role
+
+Migrations create a role `abms_app` that can't log in. It can read and add rows, update only
+what each table needs, and never `DELETE` or `TRUNCATE` (brief rule 3). The audit trail and
+revoked roles can't be changed even by the owner. The deployed app must connect as a
+member of `abms_app`, never as the owner, or these limits don't apply to it.
+
+Once per database (Neon: each branch), after `npm run db:migrate`, as the owner:
+
+```sql
+CREATE ROLE abms_app_login LOGIN PASSWORD '<generate one>' IN ROLE abms_app;
+```
+
+Then use `abms_app_login` in the app's `DATABASE_URL`, and the owner in
+`MIGRATION_DATABASE_URL`. Locally you can keep using the owner for everything; the tests
+always run the app code as a member of `abms_app`.
+
+A new table needs its grants in its migration and a line in the grants test
+(`tests/access-db.test.ts`), or the tests fail.
 
 If you ran an earlier version of ticket 01 locally, drop and recreate your dev database:
 the first migration was rewritten before it reached any shared database.
