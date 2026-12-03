@@ -55,7 +55,7 @@ export async function getUserProfile(database: Db, viewerId: unknown, targetId: 
   return { ...profile, managerName: manager?.name ?? null, roles }
 }
 
-const grantInput = z.object({ userId: z.string().uuid(), role: z.enum(ROLES) })
+const grantInput = z.object({ userId: z.guid(), role: z.enum(ROLES) })
 
 export async function grantRole(database: Db, actorId: unknown, input: unknown) {
   const actor = await requireUser(database, actorId)
@@ -80,7 +80,7 @@ export async function grantRole(database: Db, actorId: unknown, input: unknown) 
   }
 }
 
-const revokeInput = z.object({ userRoleId: z.string().uuid() })
+const revokeInput = z.object({ userRoleId: z.guid() })
 
 export async function revokeRole(database: Db, actorId: unknown, input: unknown) {
   const actor = await requireUser(database, actorId)

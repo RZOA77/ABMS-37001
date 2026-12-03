@@ -17,7 +17,7 @@ export type CurrentUser = {
   roles: ReadonlySet<Role>
 }
 
-const uuid = z.string().uuid()
+const uuid = z.guid()
 
 /**
  * The person behind `userId`, with only the roles they hold now. Null if the id is not

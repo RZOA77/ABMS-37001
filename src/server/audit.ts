@@ -16,6 +16,8 @@ import { auditEvents } from './db/schema'
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 // Every audited thing is listed here, so a typo can't start a new, unread trail.
+// Sign-in events (ticket 03) are on `user`: sign_in, sign_in_failed, sign_out,
+// password_reset_requested, password_reset.
 export const AUDIT_ENTITY_TYPES = ['department', 'user', 'user_role'] as const
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]
 
@@ -30,10 +32,10 @@ export type AuditEntry = {
 const entrySchema = z
   .object({
     entityType: z.enum(AUDIT_ENTITY_TYPES),
-    entityId: z.string().uuid(),
+    entityId: z.guid(),
     action: z.string().regex(/^[a-z][a-z_]*$/, 'action must be lower_snake_case'),
-    before: z.unknown(),
-    after: z.unknown(),
+    before: z.unknown().optional(),
+    after: z.unknown().optional(),
   })
   .refine((e) => e.before != null || e.after != null, 'an audit event needs before, after, or both')
 

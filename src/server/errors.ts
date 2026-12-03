@@ -42,29 +42,28 @@ export class ValidationError extends Error {
   }
 }
 
-// Zod's default messages for some issues repeat what was sent ("received 'x'").
-// Replace those so a response or log never echoes user input. Messages written in a
-// schema (`.min(1, '...')`) take precedence over this map and are used as written.
-const noEchoMessages: z.ZodErrorMap = (issue, ctx) => {
+// Zod's default messages for some issues describe what was sent. Replace those so a
+// response or log never echoes user input. Messages written in a schema (`.min(1, '...')`)
+// take precedence over this function and are used as written.
+const noEchoMessages: z.core.$ZodErrorMap = (issue) => {
   switch (issue.code) {
-    case z.ZodIssueCode.invalid_enum_value:
-      return { message: `Must be one of: ${issue.options.join(', ')}.` }
-    case z.ZodIssueCode.invalid_type:
-      return { message: issue.received === 'undefined' ? 'Required.' : `Expected ${issue.expected}.` }
-    case z.ZodIssueCode.invalid_literal:
-      return { message: 'Invalid value.' }
-    case z.ZodIssueCode.unrecognized_keys:
-      return { message: 'Unexpected field.' }
+    case 'invalid_value':
+      // Enums and literals: list what is allowed, never what was sent.
+      return issue.values.length > 1 ? `Must be one of: ${issue.values.join(', ')}.` : 'Invalid value.'
+    case 'invalid_type':
+      return issue.input === undefined ? 'Required.' : `Expected ${issue.expected}.`
+    case 'unrecognized_keys':
+      return 'Unexpected field.'
     default:
-      return { message: ctx.defaultError }
+      return undefined
   }
 }
 
 /** Parse server input with Zod (security checklist item 2). */
-export function parseInput<S extends z.ZodTypeAny>(schema: S, input: unknown): z.infer<S> {
-  const parsed = schema.safeParse(input, { errorMap: noEchoMessages })
+export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.infer<S> {
+  const parsed = schema.safeParse(input, { error: noEchoMessages })
   if (!parsed.success) {
-    throw new ValidationError(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })))
+    throw new ValidationError(parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })))
   }
   return parsed.data
 }
