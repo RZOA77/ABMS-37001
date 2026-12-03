@@ -21,7 +21,7 @@ function ResetPassword() {
           {sent ? (
             <div className="callout blue" role="status">If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.</div>
           ) : null}
-          <Link to="/" style={{ fontSize: 14 }}>Back to sign in</Link>
+          <Link to="/sign-in" style={{ fontSize: 14 }}>Back to sign in</Link>
         </form>
         <form className="card stack" style={{ flex: '1 1 340px', maxWidth: 420, padding: 32, gap: 18 }} onSubmit={(e) => e.preventDefault()}>
           <div className="small" style={{ fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#8a5a00' }}>Step 2 · from the email link</div>
@@ -31,7 +31,7 @@ function ResetPassword() {
           </div>
           <label className="f">New password<input className="i" type="password" autoComplete="new-password" /></label>
           <label className="f">Confirm new password<input className="i" type="password" autoComplete="new-password" /></label>
-          <Link className="btn" to="/">Save and sign in</Link>
+          <Link className="btn" to="/sign-in">Save and sign in</Link>
           <p className="hint" style={{ margin: 0 }}>You'll be signed out of other devices.</p>
         </form>
       </div>

@@ -45,7 +45,7 @@ export function AppShell({ role, active, children }: { role: Role; active: NavKe
         <div className="who">
           <div style={{ fontWeight: 600, fontSize: 14, color: '#fff' }}>{me.name}</div>
           <div style={{ fontSize: 12, color: '#b7c6d6' }}>{me.label}</div>
-          <Link to="/">Sign out</Link>
+          <Link to="/sign-in">Sign out</Link>
         </div>
       </aside>
       <main className="content">{children}</main>
