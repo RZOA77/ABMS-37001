@@ -25,6 +25,8 @@
 - **`user_roles` keeps history**: `id`, `granted_at`, `granted_by`, `revoked_at`, `revoked_by`. Revoking a role is an update, so ticket 02 can withhold the `DELETE` grant on every table as §5 requires.
 
 ## Review
+**Reviewer:** `ticket-reviewer` (Sonnet). **Rounds:** 3 (review, re-review, then the allow-list fix from round 2). **Final verdict:** PASS WITH NOTES: no open blocker or should-fix; carry-forward items listed below.
+
 A different model reviewed the first version (different-model review, §10), then re-reviewed the fixes and confirmed them. Findings and what was done:
 
 | # | Finding | Outcome |
