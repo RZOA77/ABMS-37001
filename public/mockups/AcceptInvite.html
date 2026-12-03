@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ABMS · Accept invite</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0;cursor:pointer}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.h{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px;line-height:1.5}.m{color:#5B6676}
+.step{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8A5A00}
+</style>
+</head>
+<body>
+<div style="min-height:820px;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;gap:10px;padding:20px 32px;background:#0F2A43;color:#FFFFFF">
+<div style="width:32px;height:32px;border-radius:8px;background:#E8B04B;color:#0F2A43;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">AB</div>
+<div style="font-weight:700">ABMS</div><div style="color:#B7C6D6;font-size:14px">· [Organisation name] anti-bribery management</div>
+</header>
+<main style="flex:1;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:24px;padding:48px 20px">
+<form class="card" style="flex:1 1 360px;max-width:440px;padding:32px;display:flex;flex-direction:column;gap:18px">
+<div class="step">Step 1 of 2</div>
+<div><h1 class="h">Welcome, Jason</h1><p class="sub">Siti Aminah invited you to ABMS. Set a password to finish creating your account. This link works once and expires on 8 Dec 2026.</p></div>
+<label class="f">Work email<input class="i" type="email" value="jason.wong@company.com.my" readonly style="background:#F4F6F8"></label>
+<label class="f">Password <span class="m" style="font-weight:400;font-size:13px">At least 12 characters. A short phrase is easier to remember.</span><input class="i" type="password" autocomplete="new-password"></label>
+<label class="f">Confirm password<input class="i" type="password" autocomplete="new-password"></label>
+<a class="btn" href="#twostep">Continue</a>
+<p class="m" style="margin:0;font-size:13px">Your organisation uses Microsoft sign-in? You can use it instead after this step.</p>
+</form>
+<form id="twostep" class="card" style="flex:1 1 360px;max-width:440px;padding:32px;display:flex;flex-direction:column;gap:18px">
+<div class="step">Step 2 of 2</div>
+<div><h2 class="h">Set up two-step sign-in</h2><p class="sub">Scan the code with an authenticator app, then type the 6-digit code it shows.</p></div>
+<div style="width:160px;height:160px;border:1px dashed #B8C4D0;border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:#5B6676;padding:12px;box-sizing:border-box">[QR code appears here]</div>
+<label class="f">6-digit code<input class="i" type="text" inputmode="numeric" autocomplete="one-time-code" style="max-width:200px;letter-spacing:.2em"></label>
+<a class="btn" href="HomeStaff.html">Finish and sign in</a>
+<p class="m" style="margin:0;font-size:13px;line-height:1.45">First thing you'll see: the Anti-Bribery and Corruption Policy to read and acknowledge.</p>
+</form>
+</main>
+<footer style="padding:0 20px 32px;text-align:center;font-size:13px" class="m">Link expired or already used? Ask your administrator to resend the invite.</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ABMS · Error and edge states</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:32px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px}
+.code{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5B6676}
+.ic{width:44px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+.h2{margin:0;font-size:22px;font-weight:700}.p{margin:0;font-size:15px;line-height:1.55;color:#3C4757}
+.why{margin-top:auto;padding-top:14px;border-top:1px solid #EEF1F4;font-size:13px;line-height:1.5;color:#5B6676;width:100%}
+.ref{font-family:ui-monospace,monospace;background:#F1F4F7;padding:2px 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<div style="min-height:1100px;padding:40px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">Error and edge states</h1><p style="margin:4px 0 0;color:#5B6676;font-size:14px">Shown inside the normal page frame (sidebar when signed in, plain header when not). Users get plain words and a next step; the detail goes to the logs.</p></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+<section class="card">
+<div class="ic" style="background:#E9EDF1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3C4757" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></div>
+<div class="code">Not found · 404</div>
+<h2 class="h2">We can't find that page</h2>
+<p class="p">It may have moved, or the link may be wrong.</p>
+<a class="btn" href="Main.html">Go to Home</a>
+<div class="why">Also shown when someone opens a record they're not allowed to see, such as another person's declaration or an unassigned case. Saying "you don't have access" would confirm the record exists.</div>
+</section>
+<section class="card">
+<div class="ic" style="background:#FEE2E2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8B1A1A" stroke-width="2" aria-hidden="true"><path d="M12 3l9 16H3z"></path><path d="M12 10v4M12 17h.01"></path></svg></div>
+<div class="code">Something went wrong · 500</div>
+<h2 class="h2">That didn't work</h2>
+<p class="p">Nothing was saved. Try again in a moment. If it keeps happening, contact Priya Nair and quote reference <span class="ref">7F3A-21C9</span>.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#">Try again</a><a class="btn2" href="Main.html">Go to Home</a></div>
+<div class="why">The reference matches one log entry with the full error. No table names, file paths or record contents ever appear on screen.</div>
+</section>
+<section class="card">
+<div class="ic" style="background:#FEF3C7"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A3B0B" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></div>
+<div class="code">Too many tries · 429</div>
+<h2 class="h2">Please wait 15 minutes</h2>
+<p class="p">There were too many attempts in a short time. You can try again at 14:37.</p>
+<a class="btn2" href="ResetPassword.html">Forgot your password?</a>
+<div class="why">Used for sign-in, password reset, Speak up submissions and the Check my report code. The same message whether or not the account or code exists.</div>
+</section>
+<section class="card">
+<div class="ic" style="background:#E0E7FF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#312E81" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg></div>
+<div class="code">Signed out</div>
+<h2 class="h2">You've been signed out</h2>
+<p class="p">For safety, ABMS signs you out after 30 minutes without activity. Anything you hadn't submitted wasn't saved.</p>
+<a class="btn" href="SignIn.html">Sign in again</a>
+<div class="why">After signing in, you return to the page you were on. [Confirm the 30-minute timeout.]</div>
+</section>
+</div>
+<section style="background:#FFF;border:1px dashed #B8C4D0;border-radius:10px;padding:28px 32px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+<div class="code">Empty state example · My declarations</div>
+<h2 class="h2" style="font-size:18px">No declarations yet</h2>
+<p class="p" style="font-size:14px">Declare anything you give or receive, before you accept it or within 5 working days. Below RM 300 it is simply noted.</p>
+<a class="btn" href="NewDeclaration.html">Declare gift or hospitality</a>
+</section>
+</div>
+</body>
+</html>

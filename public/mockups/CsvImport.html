@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ABMS · CSV import</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14202E;background:#F4F6F8}
+a{color:#12355B}a:hover{color:#0B2340}
+input,select,button{font:inherit}
+.card{background:#FFF;border:1px solid #DDE3EA;border-radius:10px;padding:20px 24px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#12355B;color:#FFF;text-decoration:none;font-weight:600;font-size:14px;border:0;cursor:pointer}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#FFF;color:#12355B;border:1px solid #B8C4D0;text-decoration:none;font-weight:600;font-size:14px;cursor:pointer}
+.b{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:#DCFCE7;color:#14532D}.no{background:#FEE2E2;color:#8B1A1A}
+.t{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}.t th{text-align:left;padding:10px 12px;color:#5B6676;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #DDE3EA}.t td{padding:10px 12px;border-bottom:1px solid #EEF1F4;vertical-align:top}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.i{min-height:44px;padding:10px 12px;border:1px solid #B8C4D0;border-radius:8px;background:#FFF;font-weight:400;color:#14202E;box-sizing:border-box;width:100%}
+.step{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8A5A00}
+.h{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.sub{margin:4px 0 0;color:#5B6676;font-size:14px;line-height:1.5}.m{color:#5B6676}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-wrap:wrap;min-height:980px">
+<div style="flex:1 1 220px;display:flex;background:#0F2A43"><div style="box-sizing:border-box;width:100%;background:#0F2A43;color:#E6EDF5;padding:24px 14px;display:flex;flex-direction:column;gap:28px;font-family:Inter,system-ui,sans-serif"><div style="display:flex;gap:10px;align-items:center;padding:0 8px"><div style="width:34px;height:34px;border-radius:8px;background:#E8B04B;color:#0F2A43;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">AB</div><div><div style="font-weight:700;font-size:16px;color:#FFFFFF">ABMS</div><div style="font-size:12px;color:#B7C6D6">[Organisation name]</div></div></div><nav aria-label="Main" style="display:flex;flex-direction:column;gap:2px"><a href="HomeAdmin.html" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">Home</a><a href="Policies.html" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">Policies</a><a href="Users.html" aria-current="page" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;background:#1E4468;color:#FFFFFF;font-weight:600;font-size:14px;text-decoration:none">Users</a><a href="AuditLog.html" style="display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none">Audit log</a></nav><div style="margin-top:auto;border-top:1px solid #24496D;padding:16px 8px 0;display:flex;flex-direction:column;gap:4px"><div style="font-weight:600;font-size:14px;color:#FFFFFF">Siti Aminah</div><div style="font-size:12px;color:#B7C6D6">Administrator</div><div style="margin-top:8px;display:flex;gap:16px;font-size:13px"><a href="MyProfile.html" style="color:#C9D6E3">My profile</a><a href="SignIn.html" style="color:#C9D6E3">Sign out</a></div></div></div></div>
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+<a href="Users.html" style="font-size:14px">← Users</a>
+<div><h1 class="h">Import from CSV</h1><p class="sub">Every row is checked before anything is saved. Nothing is imported until you confirm.</p></div>
+<section class="card" style="display:flex;flex-direction:column;gap:16px">
+<div class="step">Step 1 · Choose a file</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:end">
+<label class="f">What are you importing?<select class="i"><option>Users (administrator)</option><option>Third parties (compliance officer)</option></select></label>
+<label class="f">CSV file<input class="i" type="file" accept=".csv" style="padding:9px 12px"></label>
+</div>
+<p class="m" style="margin:0;font-size:13px">Columns: name, email, department, manager_email, roles. <a href="#">Download the template</a>. Existing users are matched by email and never overwritten.</p>
+</section>
+<section class="card" style="padding:0">
+<div style="padding:18px 24px 10px;display:flex;flex-direction:column;gap:6px">
+<div class="step">Step 2 · Check the rows</div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:baseline"><h2 style="margin:0;font-size:17px">operations-staff.csv · 14 rows</h2><span class="b ok">12 ready</span><span class="b no">2 need fixing</span></div>
+</div>
+<div style="overflow-x:auto;padding:0 12px 8px">
+<table class="t">
+<thead><tr><th>Row</th><th>Name</th><th>Email</th><th>Manager</th><th>Check</th></tr></thead>
+<tbody>
+<tr style="background:#FFF5F5"><td>4</td><td>Tan Mei Hua</td><td>meihua.tan@gmail.com</td><td>Ravi Chandran</td><td><span class="b no">Fix</span> Email must end in @company.com.my</td></tr>
+<tr style="background:#FFF5F5"><td>9</td><td>Kumar Selvam</td><td>kumar.selvam@company.com.my</td><td>Daniel Tan</td><td><span class="b no">Fix</span> Already a user. Skipped, not changed</td></tr>
+<tr><td>2</td><td>Ahmad Faizal</td><td>ahmad.faizal@company.com.my</td><td>Ravi Chandran</td><td><span class="b ok">Ready</span></td></tr>
+<tr><td>3</td><td>Grace Lee</td><td>grace.lee@company.com.my</td><td>Ravi Chandran</td><td><span class="b ok">Ready</span></td></tr>
+<tr><td>5</td><td>Muthu Raman</td><td>muthu.raman@company.com.my</td><td><span class="m">none</span></td><td><span class="b ok">Ready</span> <span class="m">No manager: declarations go to compliance</span></td></tr>
+<tr><td colspan="5" class="m">… 9 more ready rows</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+<div style="font-size:14px;line-height:1.5"><div class="step" style="margin-bottom:4px">Step 3 · Confirm</div>Import the 12 ready rows and send them invites. The 2 rows that need fixing are left out.</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn2" href="#">Upload a fixed file</a><a class="btn" href="Users.html">Import 12 users</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

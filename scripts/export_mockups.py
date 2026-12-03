@@ -8,8 +8,10 @@ from pathlib import Path
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 
+HOMES = {"staff": "HomeStaff", "manager": "Main", "compliance": "HomeCompliance",
+         "investigator": "HomeInvestigator", "admin": "HomeAdmin"}
 NAV = [
-    ("home", "Home", "Main", "*"),
+    ("home", "Home", "Main", "staff manager compliance investigator admin"),
     ("mydecl", "My declarations", "MyDeclarations", "staff manager compliance investigator management"),
     ("register", "Declarations register", "DeclarationRegister", "manager compliance"),
     ("risks", "Risk register", "RiskRegister", "compliance management"),
@@ -19,8 +21,14 @@ NAV = [
     ("evidence", "Evidence pack", "EvidencePack", "compliance management"),
     ("policies", "Policies", "Policies", "*"),
     ("policyadmin", "Policy management", "PolicyManagement", "compliance"),
+    ("limits", "Gift limits", "GiftLimits", "compliance"),
     ("users", "Users", "Users", "admin compliance"),
+    ("audit", "Audit log", "AuditLog", "compliance admin"),
 ]
+# Boards whose live logic can't run in a static page: the values the export renders them with.
+STATIC = {
+    "NewRisk": {"lik": "3", "imp": "4", "score": "12", "isHigh": True, "isMed": False, "isLow": False},
+}
 PEOPLE = {
     "staff": ("Aisyah Rahman", "Staff"), "manager": ("Daniel Tan", "Line manager"),
     "compliance": ("Priya Nair", "Compliance officer"), "investigator": ("Hafiz Ismail", "Investigator"),
@@ -30,13 +38,29 @@ ON = "display:flex;align-items:center;min-height:42px;padding:0 12px;border-radi
 OFF = "display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#C9D6E3;font-weight:500;font-size:14px;text-decoration:none"
 
 
+def render_static(body, vals):
+    """Freeze a board at fixed values: keep true sc-if branches, select options, fill holes."""
+    body = re.sub(r'<sc-if value="\{\{(\w+)\}\}"[^>]*>(.*?)</sc-if>',
+                  lambda m: m.group(2) if vals[m.group(1)] else "", body, flags=re.S)
+    body = re.sub(r'\s+on\w+="\{\{\w+\}\}"', "", body)
+
+    def select(m):
+        inner = m.group(3).replace(f'value="{vals[m.group(2)]}"', f'value="{vals[m.group(2)]}" selected', 1)
+        return m.group(1) + inner
+    body = re.sub(r'(<select[^>]*?)\s+value="\{\{(\w+)\}\}"([^>]*>.*?</select>)',
+                  lambda m: select(m), body, flags=re.S)
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: html.escape(str(vals[m.group(1)])), body)
+
+
 def sidebar(role, active):
     links = []
     for key, label, page, roles in NAV:
         if roles != "*" and role not in roles.split():
             continue
+        if key == "home":
+            page = HOMES[role]
         if role == "manager" and key == "register":
-            label = "Team declarations"
+            label, page = "Team declarations", "TeamDeclarations"
         cur = ' aria-current="page"' if key == active else ""
         links.append(f'<a href="{page}.html"{cur} style="{ON if key == active else OFF}">{label}</a>')
     name, label = PEOPLE[role]
@@ -46,7 +70,7 @@ def sidebar(role, active):
         '<div><div style="font-weight:700;font-size:16px;color:#FFFFFF">ABMS</div><div style="font-size:12px;color:#B7C6D6">[Organisation name]</div></div></div>'
         f'<nav aria-label="Main" style="display:flex;flex-direction:column;gap:2px">{"".join(links)}</nav>'
         f'<div style="margin-top:auto;border-top:1px solid #24496D;padding:16px 8px 0;display:flex;flex-direction:column;gap:4px"><div style="font-weight:600;font-size:14px;color:#FFFFFF">{name}</div>'
-        f'<div style="font-size:12px;color:#B7C6D6">{label}</div><a href="SignIn.html" style="margin-top:8px;font-size:13px;color:#C9D6E3">Sign out</a></div></div>'
+        f'<div style="font-size:12px;color:#B7C6D6">{label}</div><div style="margin-top:8px;display:flex;gap:16px;font-size:13px"><a href="MyProfile.html" style="color:#C9D6E3">My profile</a><a href="SignIn.html" style="color:#C9D6E3">Sign out</a></div></div></div>'
     )
 
 
@@ -64,6 +88,8 @@ for f in sorted(src.glob("*.dc.html")):
     body = re.sub(
         r'<dc-import name="Sidebar" role="(\w+)" active="(\w+)"[^>]*></dc-import>',
         lambda m: sidebar(m.group(1), m.group(2)), body)
+    if stem in STATIC:
+        body = render_static(body, STATIC[stem])
     body = re.sub(r'href="([A-Za-z]+)\.dc\.html', r'href="\1.html', body)
     if "{{" in body or "<dc-import" in body or "<sc-" in body:
         sys.exit(f"Unconverted template syntax left in {f.name}")
