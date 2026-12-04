@@ -22,6 +22,8 @@ export const LIMITS = {
   // a whole office behind one address can open and accept their own invites freely, while
   // guessing at tokens is still slowed.
   inviteFailIp: { max: 20, windowSeconds: 60 * 60 },
+  // Ticket 05: file uploads (policy PDFs, later receipts), per signed-in person.
+  uploadUser: { max: 30, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Limit>
 
 export function rateKey(secret: string, purpose: string, value: string) {

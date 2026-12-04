@@ -2,46 +2,22 @@
 // with requireViewer() (ARCHITECTURE §5 rule 4); the access rule and validation live in
 // src/server/users.ts, where the tests exercise them directly.
 //
-// Pages load with GET functions: a refused or missing record becomes the router's 404, and
-// "not signed in" goes to sign-in. Forms use POST functions that answer with an
-// ActionResult and the matching HTTP status, never a stack trace (checklist item 8).
-import { notFound, redirect } from '@tanstack/react-router'
+// Pages load with GET functions and forms use POST functions (src/server/actions.ts).
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest, setResponseStatus } from '@tanstack/react-start/server'
+import { getRequest } from '@tanstack/react-start/server'
 import { APIError } from 'better-auth/api'
 import { auth } from './auth'
 import { db } from './db/client'
 import { authEnv } from './env'
-import { NotFoundError, toErrorResponse, UnauthenticatedError, UserError, type ErrorBody } from './errors'
+import { act as actAs, load as loadAs, passThrough } from './actions'
+import { UserError } from './errors'
 import { mailerFor } from './mail'
 import { clientIp } from './rate-limit'
 import * as people from './users'
 import { requireViewer } from './viewer'
 
-export type ActionResult<T> = ({ ok: true } & T) | ({ ok: false } & ErrorBody)
-
-/** For page loaders: 404 and sign-in are the router's, anything else a generic error. */
-async function load<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work()
-  } catch (err) {
-    if (err instanceof NotFoundError) throw notFound()
-    if (err instanceof UnauthenticatedError) throw redirect({ to: '/sign-in' })
-    const { body } = toErrorResponse(err, 'users')
-    throw new Error(body.error)
-  }
-}
-
-/** For forms: a result the page can show, with the right status. */
-async function act<T extends object>(work: () => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return { ok: true, ...(await work()) }
-  } catch (err) {
-    const { status, body } = toErrorResponse(err, 'users')
-    setResponseStatus(status)
-    return { ok: false, ...body }
-  }
-}
+const load = <T,>(work: () => Promise<T>) => loadAs('users', work)
+const act = <T extends object>(work: () => Promise<T>) => actAs('users', work)
 
 const inviteDeps = () => {
   const env = authEnv()
@@ -49,8 +25,6 @@ const inviteDeps = () => {
 }
 
 const inviteRequest = () => ({ secret: authEnv().BETTER_AUTH_SECRET, ip: clientIp(getRequest().headers) })
-
-const passThrough = (data: unknown) => data
 
 // --- Reads ------------------------------------------------------------------------------
 

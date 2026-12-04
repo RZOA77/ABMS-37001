@@ -5,8 +5,10 @@
 // itself enforces are noted next to the constraint that does it.
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -265,8 +267,86 @@ export const userInvites = pgTable(
   ],
 )
 
+// Ticket 05: policies, their published versions, and who acknowledged which version.
+// Nothing here is ever deleted or rewritten (brief rule 3): a new version is a new row, and a
+// trigger (migration 0009) refuses UPDATE on versions and acknowledgements, for the owner too.
+export const policies = pgTable(
+  'policies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    title: text('title').notNull(),
+    // The one policy whose version in force is saved with each gift, hospitality or donation
+    // declaration (ticket 06). At most one policy has it.
+    coversDeclarations: boolean('covers_declarations').notNull().default(false),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('policies_title_lower_key').on(sql`lower(${t.title})`),
+    uniqueIndex('policies_one_declarations_key').on(t.coversDeclarations).where(sql`${t.coversDeclarations}`),
+    check('policies_title_not_blank', sql`length(btrim(${t.title})) > 0`),
+  ],
+)
+
+export const policyVersions = pgTable(
+  'policy_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    policyId: uuid('policy_id')
+      .notNull()
+      .references(() => policies.id, { onDelete: 'restrict' }),
+    // As people say it: "3.0", "2.1". Shown as "v3.0".
+    versionNo: text('version_no').notNull(),
+    effectiveFrom: date('effective_from').notNull(),
+    // What's changed, shown to staff before they read. Plain text.
+    summary: text('summary').notNull(),
+    // False for a minor correction: earlier acknowledgements still count.
+    requiresAck: boolean('requires_ack').notNull(),
+    // The PDF, in file storage (src/server/files.ts). The database holds the key only.
+    fileKey: text('file_key').notNull(),
+    fileSha256: text('file_sha256').notNull(),
+    fileBytes: bigint('file_bytes', { mode: 'number' }).notNull(),
+    publishedBy: uuid('published_by')
+      .notNull()
+      .references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    uniqueIndex('policy_versions_policy_version_key').on(t.policyId, t.versionNo),
+    uniqueIndex('policy_versions_file_key_key').on(t.fileKey),
+    check('policy_versions_version_no_shape', sql`${t.versionNo} ~ '^[0-9]{1,3}([.][0-9]{1,3}){0,2}$'`),
+    check('policy_versions_summary_not_blank', sql`length(btrim(${t.summary})) > 0`),
+    check('policy_versions_file_sha256_shape', sql`${t.fileSha256} ~ '^[0-9a-f]{64}$'`),
+    check('policy_versions_file_bytes_positive', sql`${t.fileBytes} > 0`),
+    index('policy_versions_policy_published_idx').on(t.policyId, t.publishedAt),
+  ],
+)
+
+// One row per person per version they acknowledged (ARCHITECTURE §4).
+export const acknowledgements = pgTable(
+  'acknowledgements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    policyVersionId: uuid('policy_version_id')
+      .notNull()
+      .references(() => policyVersions.id, { onDelete: 'restrict' }),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    uniqueIndex('acknowledgements_user_version_key').on(t.userId, t.policyVersionId),
+    index('acknowledgements_version_idx').on(t.policyVersionId),
+  ],
+)
+
 export type Department = typeof departments.$inferSelect
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
 export type UserRole = typeof userRoles.$inferSelect
 export type AuditEvent = typeof auditEvents.$inferSelect
+export type Policy = typeof policies.$inferSelect
+export type PolicyVersion = typeof policyVersions.$inferSelect

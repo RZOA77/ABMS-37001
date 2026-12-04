@@ -57,6 +57,20 @@
       "when": 1796341143997,
       "tag": "0007_user_admin_grants_and_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796360497870,
+      "tag": "0008_policies_versions_acknowledgements",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796360520992,
+      "tag": "0009_policies_grants_and_guards",
+      "breakpoints": true
     }
   ]
 }

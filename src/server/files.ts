@@ -1,0 +1,162 @@
+// File storage behind one small interface (ARCHITECTURE §1: S3-compatible bucket, provider
+// still TBC). Callers store a key in the database and never a path or URL. Until the bucket is
+// chosen (decided 4 Dec 2026), development and tests use local disk or memory, and a deployed
+// app refuses uploads with a clear message instead of losing files on an ephemeral disk.
+//
+// Keys are made here from random ids, never from a file name someone sent.
+import '@tanstack/react-start/server-only'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { z } from 'zod'
+import { UserError } from './errors'
+
+export type StoredFile = { bytes: Uint8Array; contentType: string }
+
+export interface FileStore {
+  /** Write once. A key that already exists is refused, so nothing is overwritten. */
+  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>
+  /** The file, or null if there is no such key. */
+  get(key: string): Promise<StoredFile | null>
+}
+
+const KEY = /^[a-z][a-z-]{0,40}\/[0-9a-f-]{36}\.[a-z]{2,4}$/
+
+/** A fresh key in `folder`, such as `policy-versions/<uuid>.pdf`. */
+export function newFileKey(folder: string, extension: string): string {
+  const key = `${folder}/${randomUUID()}.${extension}`
+  if (!KEY.test(key)) throw new Error('newFileKey: bad folder or extension')
+  return key
+}
+
+function checkKey(key: string) {
+  // Also what keeps a key from reaching outside the store's folder on disk.
+  if (!KEY.test(key)) throw new Error('file store: malformed key')
+}
+
+export function sha256Hex(bytes: Uint8Array) {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+/** Local development: files under `dir`, readable by this user only. */
+export function diskStore(dir: string): FileStore {
+  const root = path.resolve(dir)
+  const where = (key: string) => {
+    checkKey(key)
+    return path.join(root, key)
+  }
+  return {
+    async put(key, bytes, contentType) {
+      const file = where(key)
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+      // 'wx': fail if it exists. The content type sits beside it.
+      await writeFile(file, bytes, { flag: 'wx', mode: 0o600 })
+      await writeFile(`${file}.type`, contentType, { flag: 'wx', mode: 0o600 })
+    },
+    async get(key) {
+      const file = where(key)
+      try {
+        const [bytes, contentType] = await Promise.all([readFile(file), readFile(`${file}.type`, 'utf8')])
+        return { bytes: new Uint8Array(bytes), contentType }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw err
+      }
+    },
+  }
+}
+
+/** Tests. */
+export function memoryStore(): FileStore & { files: Map<string, StoredFile> } {
+  const files = new Map<string, StoredFile>()
+  return {
+    files,
+    async put(key, bytes, contentType) {
+      checkKey(key)
+      if (files.has(key)) throw new Error('file store: key exists')
+      files.set(key, { bytes: new Uint8Array(bytes), contentType })
+    },
+    async get(key) {
+      checkKey(key)
+      return files.get(key) ?? null
+    },
+  }
+}
+
+export const NO_STORAGE = "File uploads aren't set up on this server yet. Ask your administrator."
+
+/** No storage configured: reads find nothing, writes are refused with a message people can act on. */
+export const noStore: FileStore = {
+  async put() {
+    throw new UserError(NO_STORAGE, 409)
+  },
+  async get() {
+    return null
+  },
+}
+
+const envSchema = z
+  .object({
+    FILE_STORE: z.enum(['local', 'none']).default('none'),
+    FILE_DIR: z.string().min(1).default('.data/files'),
+    NODE_ENV: z.string().optional(),
+    VERCEL_ENV: z.string().optional(),
+  })
+  .refine(
+    (e) => !(e.FILE_STORE === 'local' && (e.NODE_ENV === 'production' || e.VERCEL_ENV)),
+    "FILE_STORE=local keeps files on this machine's disk; it is for local development only",
+  )
+
+let cached: FileStore | undefined
+
+/** The store for this server, from FILE_STORE (and FILE_DIR for `local`). */
+export function fileStore(): FileStore {
+  if (!cached) {
+    const parsed = envSchema.safeParse(process.env)
+    if (!parsed.success) {
+      throw new Error(`Server configuration error: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
+    }
+    cached = parsed.data.FILE_STORE === 'local' ? diskStore(parsed.data.FILE_DIR) : noStore
+  }
+  return cached
+}
+
+// --- Uploaded PDFs ----------------------------------------------------------------------
+
+/** Under Vercel's 4.5 MB request body limit, with room for the form fields. */
+export const MAX_PDF_BYTES = 4 * 1024 * 1024
+
+/** Bytes of an uploaded PDF, or a UserError saying what is wrong with it. */
+export async function readPdfUpload(file: unknown): Promise<Uint8Array> {
+  if (!(file instanceof Blob) || file.size === 0) throw new UserError('Attach the policy as a PDF.')
+  if (file.size > MAX_PDF_BYTES) throw new UserError('The PDF is too large. The limit is 4 MB.')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  // The file's own first bytes, not its name or the type the browser claims.
+  if (!startsWith(bytes, '%PDF-')) throw new UserError('That file is not a PDF.')
+  return bytes
+}
+
+function startsWith(bytes: Uint8Array, text: string) {
+  if (bytes.length < text.length) return false
+  for (let i = 0; i < text.length; i++) if (bytes[i] !== text.charCodeAt(i)) return false
+  return true
+}
+
+/**
+ * Headers for sending a stored file to the browser: never cached, never sniffed into another
+ * type. Anything but a PDF also gets a sandboxing CSP, so it can't run as a page. PDFs don't:
+ * Chrome's PDF viewer won't open a sandboxed document. They were checked to start with %PDF-
+ * on upload, and with nosniff the browser treats them as PDF only.
+ */
+export function downloadHeaders(contentType: string, filename: string, size: number): Record<string, string> {
+  const safe = filename.replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 100) || 'file'
+  const headers: Record<string, string> = {
+    'Content-Type': contentType,
+    'Content-Length': String(size),
+    'Content-Disposition': `inline; filename="${safe}"`,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+  }
+  if (contentType !== 'application/pdf') headers['Content-Security-Policy'] = "sandbox; default-src 'none'"
+  return headers
+}

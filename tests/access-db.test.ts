@@ -62,6 +62,10 @@ describe('app role grants', () => {
     user_invites: ['INSERT', 'SELECT'],
     user_roles: ['INSERT', 'SELECT'],
     users: ['INSERT', 'SELECT'],
+    // Ticket 05: read and add only; versions and acknowledgements are never changed.
+    policies: ['INSERT', 'SELECT'],
+    policy_versions: ['INSERT', 'SELECT'],
+    acknowledgements: ['INSERT', 'SELECT'],
   }
   const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
 
@@ -109,7 +113,7 @@ describe('app role grants', () => {
   })
 
   it('refuse DELETE on every table but the two auth tables, even a row nothing refers to', async () => {
-    for (const table of ['users', 'departments', 'user_roles', 'audit_events', 'auth_accounts', 'rate_limits']) {
+    for (const table of ['users', 'departments', 'user_roles', 'audit_events', 'auth_accounts', 'rate_limits', 'policies', 'policy_versions', 'acknowledgements']) {
       expect(await attempt(app, (tx) => tx`delete from ${tx(table)} where false`), table).toBe(INSUFFICIENT_PRIVILEGE)
     }
   })
@@ -118,6 +122,7 @@ describe('app role grants', () => {
     for (const table of [
       'users', 'departments', 'user_roles', 'audit_events',
       'auth_accounts', 'auth_sessions', 'auth_verifications', 'rate_limits',
+      'policies', 'policy_versions', 'acknowledgements',
     ]) {
       expect(await attempt(app, (tx) => tx`truncate ${tx(table)} cascade`), table).toBe(INSUFFICIENT_PRIVILEGE)
     }

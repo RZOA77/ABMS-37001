@@ -8,9 +8,10 @@ All 41 screens from the design mockups are built in TanStack Start with **sample
 Each screen shows the menu for one fixed role. The tour page at `/` lists every screen with
 the role it is for.
 
-Real so far: people, roles and the audit trail (tickets 01-02), and **sign-in** (ticket 03):
+Real so far: people, roles and the audit trail (tickets 01-02), **sign-in** (ticket 03):
 every page except sign-in, reset password, speak up and invite needs a session, and you land
-on your role's home.
+on your role's home; **user admin** (ticket 04); and **policies** (ticket 05): Policies,
+Read and acknowledge, and Policy management.
 
 The static mockups under `public/mockups/` are generated from the design canvas
 (`design/mockups/*.dc.html` on the design branch):
@@ -41,6 +42,16 @@ server log instead of being emailed.
 | `BETTER_AUTH_SECRET` | 32+ random characters (`openssl rand -base64 32`). Signs session cookies and keys rate-limit hashes. One per environment; never reuse production's. |
 | `BETTER_AUTH_URL` | The app's public address, e.g. `https://abms.example.com.my`. Reset links point here; cookies are `Secure` when it is https. |
 | `MAIL_TRANSPORT` | `console` (local only: prints emails) or `none` (default: sends nothing and logs that mail isn't set up). A real provider comes with the first deploy. |
+
+### File storage
+
+Policy PDFs (and, from ticket 06, receipts) go through `src/server/files.ts`. The bucket
+provider is still TBC, so for now:
+
+| Variable | What it is |
+|---|---|
+| `FILE_STORE` | `local` (development only: files on this machine's disk, refused on Vercel) or `none` (default: uploads are refused with a message). |
+| `FILE_DIR` | Where `local` keeps files. Default `.data/files` (git-ignored). |
 
 `GET /api/health` returns `{"status":"ok"}` when the app can reach the database.
 

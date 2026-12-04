@@ -33,3 +33,17 @@ export function formatDate(value: Date | string | null | undefined) {
   if (!value) return null
   return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' })
 }
+
+type ShellRole = 'staff' | 'manager' | 'compliance' | 'investigator' | 'management' | 'admin'
+const SHELL_ORDER: Array<[string, ShellRole]> = [
+  ['compliance_officer', 'compliance'],
+  ['top_management', 'management'],
+  ['investigator', 'investigator'],
+  ['line_manager', 'manager'],
+  ['admin', 'admin'],
+]
+
+/** Which menu a page shared by every role shows the signed-in person (same order as their home). */
+export function shellRoleFor(roles: readonly string[] | undefined): ShellRole {
+  return SHELL_ORDER.find(([role]) => roles?.includes(role))?.[1] ?? 'staff'
+}
