@@ -56,6 +56,8 @@ describe('app role grants', () => {
     // The two exceptions to "no DELETE": live secrets, not records (docs/tickets/03-sign-in.md).
     auth_sessions: ['DELETE', 'INSERT', 'SELECT'],
     auth_verifications: ['DELETE', 'INSERT', 'SELECT'],
+    // Ticket 05: never deleted (an admin reset clears it); UPDATE is column-level only (tested below).
+    auth_two_factors: ['INSERT', 'SELECT'],
     rate_limits: ['INSERT', 'SELECT', 'UPDATE'],
     departments: ['INSERT', 'SELECT', 'UPDATE'],
     // Ticket 04: UPDATE on these two is column-level only (tested below).
@@ -97,6 +99,11 @@ describe('app role grants', () => {
     expect(await updatable('auth_accounts')).toEqual(['password', 'updated_at'])
     expect(await updatable('auth_sessions')).toEqual(['expires_at', 'updated_at'])
     expect(await updatable('auth_verifications')).toEqual([])
+    // Ticket 05: everything but the row's identity, so a secret can't move to another person.
+    expect(await updatable('auth_two_factors')).toEqual([
+      'backup_codes', 'failed_verification_count', 'last_used_step', 'locked_until', 'pending_expires_at',
+      'pending_secret', 'secret', 'updated_at', 'verified',
+    ])
   })
 
   it('refuse moving a password to another person', async () => {
@@ -109,7 +116,7 @@ describe('app role grants', () => {
   })
 
   it('refuse DELETE on every table but the two auth tables, even a row nothing refers to', async () => {
-    for (const table of ['users', 'departments', 'user_roles', 'audit_events', 'auth_accounts', 'rate_limits']) {
+    for (const table of ['users', 'departments', 'user_roles', 'audit_events', 'auth_accounts', 'rate_limits', 'auth_two_factors']) {
       expect(await attempt(app, (tx) => tx`delete from ${tx(table)} where false`), table).toBe(INSUFFICIENT_PRIVILEGE)
     }
   })
@@ -117,7 +124,7 @@ describe('app role grants', () => {
   it('refuse TRUNCATE on every table', async () => {
     for (const table of [
       'users', 'departments', 'user_roles', 'audit_events',
-      'auth_accounts', 'auth_sessions', 'auth_verifications', 'rate_limits',
+      'auth_accounts', 'auth_sessions', 'auth_verifications', 'rate_limits', 'auth_two_factors',
     ]) {
       expect(await attempt(app, (tx) => tx`truncate ${tx(table)} cascade`), table).toBe(INSUFFICIENT_PRIVILEGE)
     }

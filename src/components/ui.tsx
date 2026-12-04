@@ -73,7 +73,7 @@ export function AppShell({ role, active, children }: { role: Role; active: NavKe
   )
 }
 
-function SignOutButton() {
+export function SignOutButton() {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   return (

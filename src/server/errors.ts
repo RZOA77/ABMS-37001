@@ -13,6 +13,17 @@ export class UnauthenticatedError extends Error {
 }
 
 /**
+ * Signed in, but two-step sign-in isn't set up yet (ticket 05). Everyone must have it, so the
+ * only things such a session may do are set it up and sign out. Pages send them to /two-step-setup.
+ */
+export class TwoFactorSetupRequiredError extends Error {
+  constructor() {
+    super('Set up two-step sign-in first.')
+    this.name = 'TwoFactorSetupRequiredError'
+  }
+}
+
+/**
  * The record doesn't exist, or this person may not know it exists (brief rule 4).
  * The two are deliberately indistinguishable: same status, same message.
  */
@@ -92,6 +103,7 @@ export type ErrorBody =
 export function toErrorResponse(err: unknown, scope: string): { status: number; body: ErrorBody } {
   if (err instanceof NotFoundError) return { status: 404, body: { error: err.message } }
   if (err instanceof UnauthenticatedError) return { status: 401, body: { error: err.message } }
+  if (err instanceof TwoFactorSetupRequiredError) return { status: 403, body: { error: err.message } }
   if (err instanceof ValidationError) return { status: 400, body: { error: err.message, issues: err.issues } }
   if (err instanceof UserError) return { status: err.status, body: { error: err.message } }
   const reference = newReference()

@@ -44,10 +44,10 @@ describe('migrations', () => {
     await expect(runMigrations(testDb.url)).resolves.toBeUndefined()
   })
 
-  it('create the tables of tickets 01 to 04', async () => {
+  it('create the tables of tickets 01 to 05', async () => {
     const rows = await sql`select table_name from information_schema.tables where table_schema = 'public' order by 1`
     expect(rows.map((r) => r.table_name)).toEqual([
-      'audit_events', 'auth_accounts', 'auth_sessions', 'auth_verifications',
+      'audit_events', 'auth_accounts', 'auth_sessions', 'auth_two_factors', 'auth_verifications',
       'departments', 'rate_limits', 'user_invites', 'user_roles', 'users',
     ])
   })

@@ -10,6 +10,7 @@ import {
   sendResetLinkFn,
   updateUserFn,
 } from '../../server/users.functions'
+import { resetTwoFactorFn } from '../../server/two-factor.functions'
 
 export const Route = createFileRoute('/users/$userId')({
   loader: ({ params }) => getUserDetailFn({ data: params.userId }),
@@ -63,11 +64,15 @@ function UserDetail() {
             <h2 className="h2" style={{ fontSize: 15 }}>Account</h2>
             <div><span className="m">Status:</span> {STATUS[u.status].label}</div>
             <div><span className="m">Last sign-in:</span> {formatDateTime(u.lastSignInAt) ?? 'Never'}</div>
+            <div><span className="m">Two-step sign-in:</span> {u.twoFactorEnabled ? 'On' : 'Off (set up at next sign-in)'}</div>
             {u.status === 'invited' ? (
               <div><span className="m">Invite:</span> {u.openInviteExpiresAt ? `link expires ${formatDate(u.openInviteExpiresAt)}` : 'link expired or cancelled'}</div>
             ) : null}
             {u.canManage && u.status === 'active' ? (
               <button className="btn2" type="button" disabled={busy} onClick={() => run(() => sendResetLinkFn({ data: { userId: u.id } }), `Password reset link sent to ${u.email}.`)}>Send password reset link</button>
+            ) : null}
+            {u.canManage && u.twoFactorEnabled && !u.isSelf ? (
+              <ResetTwoStep first={first} busy={busy} onConfirm={() => run(() => resetTwoFactorFn({ data: { userId: u.id } }), `Two-step sign-in is reset. ${first} is signed out everywhere and sets it up again at their next sign-in.`)} />
             ) : null}
             {u.canManage && u.status === 'invited' ? (
               <button className="btn2" type="button" disabled={busy} onClick={() => run(() => resendInviteFn({ data: { userId: u.id } }), `A new invite was sent to ${u.email}. The older link no longer works.`)}>Resend invite</button>
@@ -89,6 +94,26 @@ function UserDetail() {
         </aside>
       </div>
     </AppShell>
+  )
+}
+
+/** Ticket 05: for a lost phone. Asks once before doing it. */
+function ResetTwoStep({ first, busy, onConfirm }: { first: string; busy: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) {
+    return <button className="btn2" type="button" disabled={busy} onClick={() => setAsking(true)}>Reset two-step sign-in</button>
+  }
+  return (
+    <div className="callout amber" style={{ flexDirection: 'column', gap: 10 }}>
+      <span>
+        For a lost phone. {first} is signed out everywhere, and sets up an authenticator again the next time they sign in
+        with their password. Check it is really them asking first.
+      </span>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <button className="btnr" type="button" disabled={busy} onClick={() => { setAsking(false); onConfirm() }}>Reset for {first}</button>
+        <button className="btn2" type="button" onClick={() => setAsking(false)}>Cancel</button>
+      </div>
+    </div>
   )
 }
 

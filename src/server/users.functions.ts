@@ -7,12 +7,12 @@
 // ActionResult and the matching HTTP status, never a stack trace (checklist item 8).
 import { notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest, setResponseStatus } from '@tanstack/react-start/server'
+import { appendResponseHeader, getRequest, setResponseStatus } from '@tanstack/react-start/server'
 import { APIError } from 'better-auth/api'
 import { auth } from './auth'
 import { db } from './db/client'
 import { authEnv } from './env'
-import { NotFoundError, toErrorResponse, UnauthenticatedError, UserError, type ErrorBody } from './errors'
+import { describeError, NotFoundError, toErrorResponse, TwoFactorSetupRequiredError, UnauthenticatedError, UserError, type ErrorBody } from './errors'
 import { mailerFor } from './mail'
 import { clientIp } from './rate-limit'
 import * as people from './users'
@@ -27,6 +27,7 @@ async function load<T>(work: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof NotFoundError) throw notFound()
     if (err instanceof UnauthenticatedError) throw redirect({ to: '/sign-in' })
+    if (err instanceof TwoFactorSetupRequiredError) throw redirect({ to: '/two-step-setup' })
     const { body } = toErrorResponse(err, 'users')
     throw new Error(body.error)
   }
@@ -127,6 +128,32 @@ export const getInviteFn = createServerFn({ method: 'POST' })
   .validator(passThrough)
   .handler(({ data }) => act(async () => ({ invite: await people.getInvite(db(), data, inviteRequest()) })))
 
+/**
+ * Accept, then sign straight in, so the person goes on to set up two-step sign-in (ticket 05,
+ * AcceptInvite mockup "Step 2 of 2"). The sign-in is an ordinary one through Better Auth, with
+ * its rate limits and audit event; the session it makes can only set two-step up. If it is
+ * refused (for example by a rate limit), the account is still made: `signedIn` is false and the
+ * page sends them to sign in, which leads to the same setup.
+ */
 export const acceptInviteFn = createServerFn({ method: 'POST' })
   .validator(passThrough)
-  .handler(({ data }) => act(async () => people.acceptInvite(db(), data, inviteRequest())))
+  .handler(({ data }) =>
+    act(async () => {
+      const accepted = await people.acceptInvite(db(), data, inviteRequest())
+      const password = (data as { password?: unknown }).password
+      let signedIn = false
+      try {
+        const { headers } = await auth().api.signInEmail({
+          body: { email: accepted.email, password: String(password), rememberMe: false },
+          headers: getRequest().headers,
+          returnHeaders: true,
+        })
+        for (const cookie of headers.getSetCookie()) appendResponseHeader('set-cookie', cookie)
+        signedIn = true
+      } catch (err) {
+        // The account is made either way; they sign in by hand instead.
+        if (!(err instanceof APIError)) console.error(`[users] sign-in after accepting an invite failed ${describeError(err)}`)
+      }
+      return { ...accepted, signedIn }
+    }),
+  )

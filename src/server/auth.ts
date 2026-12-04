@@ -8,18 +8,23 @@
 //   - "keep me signed in" off: the session ends after 8 hours at most
 //   - audit events for sign-in, failed sign-in, sign-out, reset request and reset
 //   - no IP address or user agent stored on sessions
+//   - ticket 05: two-step sign-in. After a right password, a person with it on gets no session
+//     until a code from their authenticator app (or a backup code) is checked. Wrong codes are
+//     rate-limited and audited; a code can't be used twice; a deactivated person can't finish.
 import '@tanstack/react-start/server-only'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
+import { twoFactor } from 'better-auth/plugins/two-factor'
 import { and, eq } from 'drizzle-orm'
 import { audited } from './audit'
 import { db, type Db } from './db/client'
-import { authAccounts, authSessions, authVerifications, users } from './db/schema'
+import { authAccounts, authSessions, authTwoFactors, authVerifications, users } from './db/schema'
 import { authEnv } from './env'
 import { mailerFor, type Mailer } from './mail'
 import { originAllowed, originRefused } from './origin'
 import { clientIp, hit, LIMITS, rateKey } from './rate-limit'
+import { consumeCode, ISSUER, normaliseCode, TOTP_DIGITS, TOTP_PERIOD_SECONDS, WRONG_CODE } from './totp'
 
 export const AUTH_BASE_PATH = '/api/auth'
 export const MIN_PASSWORD_LENGTH = 12
@@ -31,6 +36,12 @@ export const RESET_LINK_SECONDS = 30 * 60
 // an account exists, is deactivated, or just had the wrong password (checklist item 9).
 export const SIGN_IN_FAILED = 'Email or password is not right.'
 export const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait 15 minutes and try again.'
+// Ticket 05: the code step.
+export const WRONG_BACKUP_CODE = "That backup code isn't right, or it was already used."
+export const SIGN_IN_EXPIRED = 'Your sign-in has expired. Please enter your email and password again.'
+export const TOO_MANY_WRONG_CODES = 'Too many wrong codes. Please enter your email and password again.'
+/** How long the code step waits after a right password (Better Auth's two_factor cookie). */
+export const CODE_STEP_SECONDS = 10 * 60
 
 // The only Better Auth endpoints ABMS uses. Everything else it ships (update-user,
 // change-password, revoke-sessions, list-accounts, ...) would change people or sessions
@@ -42,7 +53,17 @@ export const ALLOWED_AUTH_ENDPOINTS: ReadonlyArray<readonly [method: string, pat
   ['GET', '/get-session'],
   ['POST', '/request-password-reset'],
   ['POST', '/reset-password'],
+  // Ticket 05: the code step of sign-in. Setup, change and reset are ABMS server functions
+  // (src/server/two-factor.ts), so the plugin's enable/disable/get-totp-uri stay off.
+  ['POST', '/two-factor/verify-totp'],
+  ['POST', '/two-factor/verify-backup-code'],
 ]
+
+/** The code step's endpoints, and how each one is named in audit events. */
+const CODE_STEP_PATHS: Record<string, 'totp' | 'backup_code'> = {
+  '/two-factor/verify-totp': 'totp',
+  '/two-factor/verify-backup-code': 'backup_code',
+}
 
 // The same list, the other way round, for Better Auth's own switch (a second layer).
 const DISABLED_AUTH_PATHS = [
@@ -50,6 +71,9 @@ const DISABLED_AUTH_PATHS = [
   '/get-access-token', '/link-social', '/list-accounts', '/list-sessions', '/refresh-token', '/reset-password/:token',
   '/revoke-other-sessions', '/revoke-session', '/revoke-sessions', '/send-verification-email', '/sign-in/social',
   '/sign-up/email', '/unlink-account', '/update-session', '/update-user', '/verify-email', '/verify-password',
+  // Ticket 05: the twoFactor plugin's endpoints ABMS doesn't serve.
+  '/two-factor/enable', '/two-factor/disable', '/two-factor/get-totp-uri', '/two-factor/generate-backup-codes',
+  '/two-factor/send-otp', '/two-factor/verify-otp',
 ]
 
 export type AuthOptions = {
@@ -76,6 +100,14 @@ async function isActive(database: Db, userId: string) {
   return row?.active === true
 }
 
+async function personState(database: Db, userId: string) {
+  const [row] = await database
+    .select({ active: users.active, twoFactorEnabled: users.twoFactorEnabled })
+    .from(users)
+    .where(eq(users.id, userId))
+  return row
+}
+
 /**
  * Active and has a password. Reset links are only for these: Better Auth would otherwise
  * create a password for someone who never accepted their invite, skipping it (ticket 04
@@ -98,6 +130,48 @@ function tooMany() {
   return new APIError('TOO_MANY_REQUESTS', { code: 'TOO_MANY_ATTEMPTS', message: TOO_MANY_ATTEMPTS })
 }
 
+function signInExpired() {
+  return new APIError('UNAUTHORIZED', { code: 'SIGN_IN_EXPIRED', message: SIGN_IN_EXPIRED })
+}
+
+type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
+
+/**
+ * The person a code-step request is for: the one whose right password started this sign-in,
+ * from Better Auth's signed `two_factor` cookie and the challenge it names. Null if there is
+ * none or it has expired.
+ */
+async function codeStepUser(ctx: HookCtx): Promise<string | null> {
+  const cookie = ctx.context.createAuthCookie('two_factor')
+  const challenge = await ctx.getSignedCookie(cookie.name, ctx.context.secret)
+  if (!challenge) return null
+  const found = await ctx.context.internalAdapter.findVerificationValue(challenge)
+  return found && new Date(found.expiresAt) > new Date() ? found.value : null
+}
+
+// The person found by the before hook, for the after hook (a failed challenge may be gone by then).
+const codeStepUsers = new WeakMap<object, string>()
+
+/** Better Auth's code-step errors, in ABMS's words. Anything else passes through unchanged. */
+function friendlyCodeError(err: APIError, method: 'totp' | 'backup_code'): APIError {
+  switch ((err.body as { code?: string } | undefined)?.code) {
+    case 'INVALID_CODE':
+      return new APIError('UNAUTHORIZED', { code: 'INVALID_CODE', message: WRONG_CODE })
+    case 'INVALID_BACKUP_CODE':
+    case 'BACKUP_CODES_NOT_ENABLED':
+      return new APIError('UNAUTHORIZED', { code: 'INVALID_CODE', message: method === 'totp' ? WRONG_CODE : WRONG_BACKUP_CODE })
+    case 'INVALID_TWO_FACTOR_COOKIE':
+    case 'TOTP_NOT_ENABLED':
+      return signInExpired()
+    case 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE':
+      return new APIError('BAD_REQUEST', { code: 'TOO_MANY_WRONG_CODES', message: TOO_MANY_WRONG_CODES })
+    case 'ACCOUNT_TEMPORARILY_LOCKED':
+      return tooMany()
+    default:
+      return err
+  }
+}
+
 /** One audit event, on its own: sign-in events change no ABMS record but must be on the trail. */
 function recordUserEvent(database: Db, actorId: string | null, userId: string, action: string, after: object) {
   return audited(database, actorId, async (_tx, record) => {
@@ -116,8 +190,19 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
     trustedOrigins: [new URL(baseURL).origin],
     database: drizzleAdapter(database, {
       provider: 'pg',
-      schema: { users, authAccounts, authSessions, authVerifications },
+      schema: { users, authAccounts, authSessions, authVerifications, authTwoFactors },
     }),
+    plugins: [
+      // Ticket 05. Only the sign-in code step is served (ALLOWED_AUTH_ENDPOINTS). No trusted
+      // devices (decision 3): the endpoints' bodies are reduced to the code before they run.
+      twoFactor({
+        issuer: ISSUER,
+        twoFactorTable: 'authTwoFactors',
+        twoFactorCookieMaxAge: CODE_STEP_SECONDS,
+        totpOptions: { digits: TOTP_DIGITS, period: TOTP_PERIOD_SECONDS },
+        backupCodeOptions: { storeBackupCodes: 'encrypted' },
+      }),
+    ],
     user: { modelName: 'users' },
     account: {
       modelName: 'authAccounts',
@@ -187,10 +272,24 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
         create: {
           before: async (session, ctx) => {
             const endpoint = ctx as Endpoint
+            const person = await personState(database, session.userId)
             // Checked again on every request by requireUser(); this stops the session being made at all.
-            if (!(await isActive(database, session.userId))) throw signInFailed()
+            if (!person?.active) throw signInFailed()
+            const codeStep = endpoint?.path ? CODE_STEP_PATHS[endpoint.path] : undefined
+            if (endpoint?.path === '/sign-in/email' && person.twoFactorEnabled) {
+              // Right password, code still to come. Better Auth deletes this session again
+              // straight after (twoFactor plugin) and asks for the code; it never reaches the
+              // browser. Kept to one minute in case anything stopped that delete.
+              const soon = new Date(Date.now() + 60 * 1000)
+              await recordUserEvent(database, session.userId, session.userId, 'sign_in_code_asked', { method: 'password' })
+              return { data: { ...session, expiresAt: soon, expiresCap: soon, ipAddress: '', userAgent: '' } }
+            }
             // Long only when a sign-in explicitly asked for it; anything else is short (review N3).
-            const remember = endpoint?.path === '/sign-in/email' && endpoint?.body?.rememberMe === true
+            // At the code step, the password step's choice is in Better Auth's signed
+            // dont_remember cookie (set when "keep me signed in" was off).
+            const remember = codeStep
+              ? !(await (ctx as HookCtx).getSignedCookie((ctx as HookCtx).context.authCookies.dontRememberToken.name, (ctx as HookCtx).context.secret))
+              : endpoint?.path === '/sign-in/email' && endpoint?.body?.rememberMe === true
             const longest = new Date(Date.now() + (remember ? REMEMBER_SECONDS : SHORT_SESSION_SECONDS) * 1000)
             const expiresAt = session.expiresAt < longest ? session.expiresAt : longest
             // Without "keep me signed in", Better Auth only remembers "short" in a second cookie,
@@ -199,8 +298,10 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
             const expiresCap = remember ? null : expiresAt
             // Written before the session: if the audit insert fails, nobody is signed in.
             await recordUserEvent(database, session.userId, session.userId, 'sign_in', {
-              method: 'password',
+              method: codeStep ? `password+${codeStep}` : 'password',
               remember_me: remember,
+              // Signed in with only a password: this session may only set two-step sign-in up.
+              ...(person.twoFactorEnabled ? {} : { two_factor: 'setup_required' }),
             })
             return { data: { ...session, expiresAt, expiresCap, ipAddress: '', userAgent: '' } }
           },
@@ -234,6 +335,40 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
           // The link is built by sendResetPassword above; nothing from the request goes in it.
           return { context: { body: { email } } }
         }
+        const codeStep = CODE_STEP_PATHS[ctx.path]
+        if (codeStep) {
+          // The code step is only for finishing a sign-in. With a session, Better Auth would
+          // treat it as a check of a signed-in person's code instead, and could switch two-step
+          // on outside ABMS's own setup. Refused.
+          if (await getSessionFromCtx(ctx)) {
+            throw new APIError('BAD_REQUEST', { code: 'ALREADY_SIGNED_IN', message: 'You are already signed in.' })
+          }
+          if (!(await hit(database, rateKey(secret, 'two-factor-code-ip', ip), LIMITS.twoFactorCodeIp))) throw tooMany()
+          const userId = await codeStepUser(ctx)
+          if (!userId) throw signInExpired()
+          codeStepUsers.set(ctx.context, userId)
+          if (!(await hit(database, rateKey(secret, 'two-factor-code-user', userId), LIMITS.twoFactorCodeUser))) throw tooMany()
+          // Deactivated since the password step: the challenge is no good.
+          if (!(await isActive(database, userId))) throw signInExpired()
+          if (codeStep === 'backup_code') {
+            const code = typeof ctx.body?.code === 'string' ? ctx.body.code.trim() : ''
+            // Only the code: no trusted device (decision 3), and always a session at the end.
+            // Better Auth merges this into the body it received, so the other fields are
+            // overridden by name, not just left out.
+            return { context: { body: { code, trustDevice: false, disableSession: false } } }
+          }
+          const code = normaliseCode(ctx.body?.code)
+          if (code) {
+            // A code is accepted once (done when 3). A right code for a step already used is
+            // refused here; a wrong one goes on to Better Auth, which counts it.
+            const check = await consumeCode(database, ctx.context.secretConfig, userId, code)
+            if (!check.ok && check.reason === 'used') {
+              await recordUserEvent(database, null, userId, 'sign_in_code_failed', { method: codeStep, reason: 'code_reused' })
+              throw new APIError('UNAUTHORIZED', { code: 'INVALID_CODE', message: WRONG_CODE })
+            }
+          }
+          return { context: { body: { code: code ?? '', trustDevice: false } } }
+        }
         if (ctx.path === '/reset-password') {
           if (!(await hit(database, rateKey(secret, 'reset-complete-ip', ip), LIMITS.resetCompleteIp))) throw tooMany()
           // A link sent before a deactivation must not bring the account back. Better Auth
@@ -248,6 +383,16 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        const codeStep = CODE_STEP_PATHS[ctx.path]
+        if (codeStep) {
+          const returned = ctx.context.returned
+          if (!(returned instanceof APIError)) return
+          const userId = codeStepUsers.get(ctx.context)
+          if (userId && returned.statusCode !== 429) {
+            await recordUserEvent(database, null, userId, 'sign_in_code_failed', { method: codeStep })
+          }
+          throw friendlyCodeError(returned, codeStep)
+        }
         if (ctx.path !== '/sign-in/email') return
         const returned = ctx.context.returned
         if (!(returned instanceof APIError) || returned.statusCode !== 401) return
@@ -301,13 +446,13 @@ export async function handleAuthRequest(a: Auth, request: Request): Promise<Resp
     const wait = RESET_REQUEST_MIN_MS - (Date.now() - started)
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   }
-  if (path === '/sign-in/email' || path === '/get-session') return withoutTokens(response)
+  if (path === '/sign-in/email' || path === '/get-session' || CODE_STEP_PATHS[path]) return withoutTokens(response)
   return response
 }
 
 /**
  * The session token lives in an HttpOnly cookie; page scripts have no use for it, so it is
- * removed from the JSON Better Auth returns (sign-in and get-session).
+ * removed from the JSON Better Auth returns (sign-in, get-session and the code step).
  */
 async function withoutTokens(response: Response): Promise<Response> {
   if (!response.headers.get('content-type')?.includes('application/json')) return response

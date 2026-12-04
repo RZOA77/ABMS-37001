@@ -6,7 +6,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from './db/client'
 import { type Role, userRoles, users } from './db/schema'
-import { NotFoundError, UnauthenticatedError } from './errors'
+import { NotFoundError, TwoFactorSetupRequiredError, UnauthenticatedError } from './errors'
 
 export type CurrentUser = {
   id: string
@@ -14,6 +14,8 @@ export type CurrentUser = {
   email: string
   departmentId: string
   managerId: string | null
+  // Ticket 05: false means this person may only set up two-step sign-in (requireViewer refuses them).
+  twoFactorEnabled: boolean
   roles: ReadonlySet<Role>
 }
 
@@ -38,6 +40,7 @@ export async function loadCurrentUser(database: Db, userId: unknown): Promise<Cu
       email: users.email,
       departmentId: users.departmentId,
       managerId: users.managerId,
+      twoFactorEnabled: users.twoFactorEnabled,
     })
     .from(users)
     .where(and(eq(users.id, id.data), eq(users.active, true)))
@@ -59,6 +62,15 @@ export async function requireUser(database: Db, who: unknown): Promise<CurrentUs
   if (typeof who === 'object' && who !== null && loaded.has(who as CurrentUser)) return who as CurrentUser
   const user = await loadCurrentUser(database, who)
   if (!user) throw new UnauthenticatedError()
+  return user
+}
+
+/**
+ * Ticket 05: everyone must have two-step sign-in on. Until then, a signed-in person may only
+ * set it up (requireViewerForSetup); everything else refuses them.
+ */
+export function requireTwoFactorOn(user: CurrentUser): CurrentUser {
+  if (!user.twoFactorEnabled) throw new TwoFactorSetupRequiredError()
   return user
 }
 

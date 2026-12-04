@@ -153,6 +153,8 @@ export type UserDetail = {
   roles: Role[]
   status: UserStatus
   lastSignInAt: Date | null
+  /** Ticket 05: two-step sign-in is set up and on. */
+  twoFactorEnabled: boolean
   openInviteExpiresAt: Date | null
   directReports: number
   /** True for an admin: the page shows the forms. Compliance gets the same page read-only. */
@@ -177,6 +179,7 @@ export async function getUserDetail(database: Db, viewerId: unknown, targetId: u
       managerName,
       active: users.active,
       withPassword: hasPassword,
+      twoFactorEnabled: users.twoFactorEnabled,
     })
     .from(users)
     .innerJoin(departments, eq(departments.id, users.departmentId))
@@ -246,7 +249,7 @@ const lockManagerTree = (tx: Tx) => tx.execute(sql`select pg_advisory_xact_lock(
  * checks on revoked_by and the audit actor). They are rare; the wait is milliseconds.
  * Advisory locks are re-entrant, so the triggers taking them again is fine.
  */
-async function lockUserAdmin(tx: Tx, actorId: string | null) {
+export async function lockUserAdmin(tx: Tx, actorId: string | null) {
   await lockManagerTree(tx)
   await lockAdmins(tx)
   if (actorId === null) return
