@@ -764,6 +764,8 @@ export async function sendResetLink(
   if (!person.active) throw new UserError('This account is deactivated.', 409)
   if (!person.withPassword) throw new UserError("They haven't set a password yet. Resend the invite instead.", 409)
   // Sent first, then recorded (review nit 6): a refused or failed send leaves no "sent" event.
+  // If this audit insert itself failed after the send, the trail would still hold Better
+  // Auth's password_reset_requested event, just without the admin's name (round 2 nit A).
   // Better Auth's own password_reset_requested event (actor: none) is written as well; this
   // one says which admin asked.
   await send(person.email)

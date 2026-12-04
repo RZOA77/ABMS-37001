@@ -1,6 +1,6 @@
 # Ticket 04 · User admin and invites
 
-**Status:** in progress on branch `feature/04-user-admin` (based on `main` after ticket 03).
+**Status:** done on branch `feature/04-user-admin` (based on `main` after ticket 03). Review passed.
 
 ## Why
 People and roles exist only from the seed. An admin needs to add people, keep their department, line manager and
@@ -98,6 +98,16 @@ verbatim to a Sonnet agent).
 | 8 | Signed-out accepts took the admin locks before checking the token | nit | **Fixed.** Token checked first, without locks; locks only once an open invite is found, then looked up again. |
 | 9 | An email Zod accepts but the database's shape check refuses would be a 500 | nit | **Fixed.** Mapped to the same "enter a work email" message. |
 | Test gaps | Function layer untested; deactivated branch in accept never hit; no-DELETE not asserted | — | Edit-form options moved into `getUserDetail()` and tested (none for compliance). The deactivated branch now has its own test. No-DELETE: the grants test already asserts the exact privilege list per table, which has no DELETE on `users`, `user_roles` or `user_invites`. The server-function wrappers stay checked by reading: they need a live request context. |
+
+**Round 2** (`589fddc`): **PASS WITH NOTES.** All round 1 findings marked fixed (5 stays carried forward). 2 new nits:
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| A | Reset link: if the admin's audit insert failed after the email went out, the trail would lack who asked | nit | **Answered.** Sending first is the better order (no false "sent"); Better Auth's own `password_reset_requested` event is still written. Comment added in `sendResetLink`. |
+| B | Invite failure limit: callers without IP headers share one `unknown` bucket | nit | **Answered.** Only reachable off Vercel; already a deploy note under "Carried forward". |
+
+**Result:** 2 rounds, final verdict **PASS WITH NOTES**. Findings: 0 blocker, 2 should-fix (fixed), 3 carry-forward
+(2 fixed here instead, 1 carried to the declarations ticket), 6 nits (4 fixed, 2 answered).
 
 ## Not in this ticket
 - Two-step sign-in (TOTP): ticket 05.
