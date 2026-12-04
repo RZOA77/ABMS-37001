@@ -22,7 +22,12 @@ interrupted). They were the four recommended options; decision 1 was changed the
 4. **My profile.** Was: status + "use a new phone". With decision 1 changed: "Turn on two-step sign-in" when off;
    "Use a new phone" and "Turn off" when on. Change password and "where you're signed in" stay mockup-only.
 
-What the change removed: the forced setup page (`/two-step-setup`), the root-guard redirect, `requireViewer()`
+5. **Added 4 Dec 2026: "Try as…" sign-in on the preview site only.** The user said: "make my apps no need sign in, by
+   user and straight to the contents". Told the risk for live data, they chose **"Pick-a-person, preview only"**: on the
+   preview/test site, the sign-in page lists the sample people; pick one (for example Siti Aminah, admin) and you're
+   straight in, no password, no QR. The live site keeps email + password.
+
+What the change to decision 1 removed: the forced setup page (`/two-step-setup`), the root-guard redirect, `requireViewer()`
 refusing people without two-step, `TwoFactorSetupRequiredError`, and the invite's forced "Step 2 of 2".
 
 ## What it delivers
@@ -46,6 +51,15 @@ refusing people without two-step, `TwoFactorSetupRequiredError`, and the invite'
     sessions.
 - **Accept invite**: setting a password now signs the person straight in (an ordinary Better Auth sign-in,
   rate-limited and audited) and lands them on their home. No forced step 2.
+- **"Try as…" on the preview site** (decision 5, `src/server/preview-sign-in.ts`): the sign-in page lists the active
+  sample people (seed-data emails) without two-step on; picking one signs in as them through Better Auth
+  (`POST /api/auth/sign-in/preview-pick`, on the allow-list). Fails closed: on only when the deployment is a Vercel
+  preview (`VERCEL_ENV=preview`) or local dev (`NODE_ENV=development` off Vercel) **and** the database's comment says
+  `abms.environment=development` or `preview` (the seed's guard), checked on every request. Anything else, the list
+  is not shown and the endpoint is 404. A non-sample, unknown or deactivated email is 404; someone with two-step on is
+  refused. The session is the 8-hour kind ("keep me signed in" off), audited as `sign_in` with
+  `method: preview_pick`, and rate-limited under the same keys as the password sign-in. The email + password form
+  stays on the same page.
 - **User detail → "Two-step sign-in: On/Off"** for admin and compliance; **"Reset two-step sign-in"** for admin, on
   others only, with a confirm step. After a reset the person signs in with the password alone.
 - **Audit events** (entity `user`): `sign_in_code_asked`, `sign_in_code_failed` (with `reason: code_reused` for a
@@ -80,6 +94,10 @@ refusing people without two-step, `TwoFactorSetupRequiredError`, and the invite'
     password and a current code, clears the authenticator and backup codes, ends other sessions, and is audited;
     afterwards the password alone signs in, and it can be turned on again.
 12. `npm test`, `npm run build`, `npx tsc --noEmit`, `npm run db:check` pass; no secret in the browser bundle.
+13. "Try as…" works only on a preview / local dev with a database marked development or preview: production, an
+    unmarked or production-marked database, a non-sample, unknown or deactivated email all get no list and a 404 with
+    no session; a person with two-step on is refused; a pick makes an 8-hour session audited as `preview_pick` and is
+    rate-limited.
 
 Seen working in the browser (local Postgres, Playwright), after the rework: a person without two-step signs in with
 the password; turns it on in My profile (wrong password refused; scan; first code; backup codes); the next sign-in
@@ -128,6 +146,11 @@ reset, which the rework didn't change.
 - Making two-step required for some roles (revisit with the pilot's compliance officer if wanted).
 
 ## Notes for deploy
+- **"Try as…" on previews:** anyone who can open a preview URL can sign in as any sample person, admin included. The
+  preview's data must stay sample data, and turning on Vercel Deployment Protection for previews (so only the team
+  can open them) is recommended. Production is never affected: there `VERCEL_ENV=production` turns it off, and the
+  production database must not carry the `development`/`preview` marker either. No env var to set: Vercel sets
+  `VERCEL_ENV` itself.
 - The TOTP secrets and backup codes are encrypted with `BETTER_AUTH_SECRET`. Rotating that secret makes every
   authenticator stop working: rotation needs a plan first (Better Auth's `secrets` rotation, or everyone re-enrols).
 - `npm audit` reports moderate/critical advisories in dev tooling (vitest, esbuild, tinypool); none are in packages
@@ -166,3 +189,10 @@ Earlier fixes still hold; round 1 findings re-assessed under the new decision as
 | R3-1 | With two-step optional, investigator and admin can be password-only | carry-forward | **Carried forward to the whistleblowing ticket** (above): decide with the pilot whether it is required for those roles. The user chose optional for everyone; this is not changed here. |
 | R3-2 | Turning on (and moving phones) signs out other devices, but only "Turn off" said so | nit | **Fixed.** One line of copy on the "Turn on" and "Use a new phone" forms. |
 | R3-3 | No test for: `startSetup`'s 10-an-hour limit; turn-off's "already off" 409; signed-out callers of the new server functions | nit | **Fixed** for the limit (11th start is a 429). **Answered** for the rest: turn-off checks the code against a verified authenticator before the "already off" check, so a person with two-step off is refused with the password-or-code message (the 409 is only reachable in a race with a reset, under the row lock); the server-function wrappers need a live request context and stay checked by reading, as in ticket 04, and each starts with `requireViewer()` / `requireViewerSession()`, which throw `UnauthenticatedError` (tested in tickets 02–03). |
+
+**Round 4** (`6b9465d`): **PASS.** R3-2 and R3-3 confirmed (the reviewer checked the turn-off claim against the code);
+R3-1 recorded. 193 tests, build, tsc and db:check pass. No new findings.
+
+**Result for the optional-two-step rework:** rounds 3–4, final verdict **PASS**. 1 carry-forward (whistleblowing
+ticket), 2 nits (1 fixed + 1 fixed/answered).
+

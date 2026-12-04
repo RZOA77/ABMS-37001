@@ -24,6 +24,7 @@ import { authEnv } from './env'
 import { mailerFor, type Mailer } from './mail'
 import { originAllowed, originRefused } from './origin'
 import { clientIp, hit, LIMITS, rateKey } from './rate-limit'
+import { type DeployEnv, PREVIEW_PICK_PATH, previewPick } from './preview-sign-in'
 import { consumeCode, ISSUER, normaliseCode, TOTP_DIGITS, TOTP_PERIOD_SECONDS, WRONG_CODE } from './totp'
 
 export const AUTH_BASE_PATH = '/api/auth'
@@ -57,6 +58,10 @@ export const ALLOWED_AUTH_ENDPOINTS: ReadonlyArray<readonly [method: string, pat
   // (src/server/two-factor.ts), so the plugin's enable/disable/get-totp-uri stay off.
   ['POST', '/two-factor/verify-totp'],
   ['POST', '/two-factor/verify-backup-code'],
+  // Ticket 05, decision 5: "Try as…" on the preview site. The endpoint itself answers 404
+  // unless the deployment is a preview / local dev AND the database is marked development or
+  // preview (src/server/preview-sign-in.ts).
+  ['POST', PREVIEW_PICK_PATH],
 ]
 
 /** The code step's endpoints, and how each one is named in audit events. */
@@ -81,7 +86,11 @@ export type AuthOptions = {
   secret: string
   baseURL: string
   mailer: Mailer
+  /** Where the deployment runs, for preview sign-in. Defaults to process.env; tests pass their own. */
+  deployEnv?: () => DeployEnv
 }
+
+const processDeployEnv = (): DeployEnv => ({ VERCEL_ENV: process.env.VERCEL_ENV, NODE_ENV: process.env.NODE_ENV })
 
 type Endpoint = { path?: string; body?: Record<string, unknown>; headers?: Headers; request?: Request } | null | undefined
 
@@ -179,7 +188,7 @@ function recordUserEvent(database: Db, actorId: string | null, userId: string, a
   })
 }
 
-export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
+export function createAuth({ database, secret, baseURL, mailer, deployEnv = processDeployEnv }: AuthOptions) {
   return betterAuth({
     appName: 'ABMS',
     secret,
@@ -202,6 +211,7 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
         totpOptions: { digits: TOTP_DIGITS, period: TOTP_PERIOD_SECONDS },
         backupCodeOptions: { storeBackupCodes: 'encrypted' },
       }),
+      previewPick(database, deployEnv),
     ],
     user: { modelName: 'users' },
     account: {
@@ -297,8 +307,9 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
             // database instead, where a trigger holds expires_at under it (migration 0005).
             const expiresCap = remember ? null : expiresAt
             // Written before the session: if the audit insert fails, nobody is signed in.
+            const preview = endpoint?.path === PREVIEW_PICK_PATH
             await recordUserEvent(database, session.userId, session.userId, 'sign_in', {
-              method: codeStep ? `password+${codeStep}` : 'password',
+              method: preview ? 'preview_pick' : codeStep ? `password+${codeStep}` : 'password',
               remember_me: remember,
             })
             return { data: { ...session, expiresAt, expiresCap, ipAddress: '', userAgent: '' } }
@@ -324,6 +335,14 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
           if (!okEmail || !okIp) throw tooMany()
           // Remembered only when asked for in so many words; Better Auth's default is to remember (review N3).
           return { context: { body: { ...ctx.body, email, rememberMe: ctx.body?.rememberMe === true } } }
+        }
+        if (ctx.path === PREVIEW_PICK_PATH) {
+          // The same limits as the password sign-in, under the same keys.
+          const email = normaliseEmail(ctx.body?.email)
+          const okEmail = await hit(database, rateKey(secret, 'sign-in-email', String(email)), LIMITS.signInEmail)
+          const okIp = await hit(database, rateKey(secret, 'sign-in-ip', ip), LIMITS.signInIp)
+          if (!okEmail || !okIp) throw tooMany()
+          return { context: { body: { email } } }
         }
         if (ctx.path === '/request-password-reset') {
           const email = normaliseEmail(ctx.body?.email)
@@ -444,7 +463,9 @@ export async function handleAuthRequest(a: Auth, request: Request): Promise<Resp
     const wait = RESET_REQUEST_MIN_MS - (Date.now() - started)
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   }
-  if (path === '/sign-in/email' || path === '/get-session' || CODE_STEP_PATHS[path]) return withoutTokens(response)
+  if (path === '/sign-in/email' || path === '/get-session' || path === PREVIEW_PICK_PATH || CODE_STEP_PATHS[path]) {
+    return withoutTokens(response)
+  }
   return response
 }
 

@@ -4,6 +4,8 @@ import { CodeInput } from '../components/TwoStep'
 import { Brand } from '../components/ui'
 import { authClient, authErrorMessage } from '../lib/auth-client'
 import { homeFor, safeReturnPath } from '../lib/navigation'
+import { roleLabel } from '../lib/roles'
+import { getPreviewPeopleFn } from '../server/preview-sign-in.functions'
 import { getViewer } from '../server/viewer.functions'
 
 export const Route = createFileRoute('/sign-in')({
@@ -16,12 +18,15 @@ export const Route = createFileRoute('/sign-in')({
   beforeLoad: ({ context, search }) => {
     if (context.viewer) throw redirect({ href: safeReturnPath(search.redirect) ?? homeFor(context.viewer.roles) })
   },
+  // Ticket 05, decision 5: the sample people, on the preview site only (null elsewhere).
+  loader: () => getPreviewPeopleFn(),
   component: SignIn,
 })
 
 function SignIn() {
   const { redirect: returnTo, reset, account } = Route.useSearch()
   const router = useRouter()
+  const previewPeople = Route.useLoaderData()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Ticket 05: after a right password, the code from the authenticator app (or a backup code).
@@ -52,6 +57,24 @@ function SignIn() {
       setError(authErrorMessage({ status: res.status, message: body?.message }))
       // The challenge is over (expired, too many wrong codes): back to email and password.
       if (body?.code === 'SIGN_IN_EXPIRED' || body?.code === 'TOO_MANY_WRONG_CODES') setCodeStep(null)
+      return
+    }
+    await finish()
+  }
+
+  async function tryAs(email: string) {
+    setBusy(true)
+    setError(null)
+    const res = await fetch('/api/auth/sign-in/preview-pick', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ email }),
+    })
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { message?: string } | null
+      setBusy(false)
+      setError(authErrorMessage({ status: res.status, message: body?.message }))
       return
     }
     await finish()
@@ -141,6 +164,24 @@ function SignIn() {
           <button className="btn" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           <p className="hint" style={{ margin: 0 }}>On a shared computer, leave "Keep me signed in" unticked. You'll be signed out when you close the browser, or after 8 hours.</p>
         </form>
+        {previewPeople?.length ? (
+          <section className="card narrow stack" style={{ padding: 24, gap: 12 }} aria-labelledby="try-as">
+            <div>
+              <h2 id="try-as" style={{ fontSize: 17, margin: 0 }}>Try as…</h2>
+              <p className="sub">Test site only, sample people: pick one to go straight in, no password.</p>
+            </div>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+              {previewPeople.map((p) => (
+                <li key={p.email}>
+                  <button type="button" className="btn2" style={{ width: '100%', justifyContent: 'space-between', gap: 12 }} disabled={busy} onClick={() => void tryAs(p.email)}>
+                    <span>{p.name}</span>
+                    <span className="hint">{p.roles.filter((r) => r !== 'staff').map(roleLabel).join(', ') || roleLabel('staff')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <div className="card narrow" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', background: '#fff8e8', borderColor: '#f0d9a8' }}>
           <div style={{ fontSize: 14, lineHeight: 1.45 }}>
             <strong>Need to raise a concern?</strong>
