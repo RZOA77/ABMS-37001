@@ -207,6 +207,10 @@ export async function submitDeclaration(
 ): Promise<SubmitResult> {
   const viewer = await requireUser(database, viewerId)
   const data = parseInput(declarationInput, input)
+  // Review finding 5: each declaration may email an approver, so submissions are capped too.
+  if (!(await hit(database, rateKey(deps.secret, 'declaration-user', viewer.id), LIMITS.declarationUser))) {
+    throw new UserError('Too many declarations in the last hour. Please try again later.', 429)
+  }
   if (receipt && !(await hit(database, rateKey(deps.secret, 'upload-user', viewer.id), LIMITS.uploadUser))) {
     throw new UserError('Too many uploads in the last hour. Submit without the receipt, or try again later.', 429)
   }
@@ -390,17 +394,19 @@ async function notifyFirstApprovers(
 // Who may read a declaration (and so its receipt)
 
 /**
- * Roles grid: the declarant; compliance (all); a line manager for their team (people they
- * manage now) and anything routed to them. Top management reads those routed to them for
- * approval. Everyone else: 404, never "forbidden".
+ * Roles grid: the declarant; compliance (all); the manager a step is routed to, whatever
+ * roles they hold (review finding 1: reporting lines don't require the line_manager role);
+ * a line manager for their team (people they manage now). Top management reads those routed
+ * to them for approval. Everyone else: 404, never "forbidden".
  */
 export function canReadDeclaration(
   viewer: CurrentUser,
   d: { declarantId: string; declarantManagerId: string | null; lineManagerId: string | null; approvalSteps: ApprovalStep[] },
 ) {
   if (d.declarantId === viewer.id) return true
+  if (d.lineManagerId === viewer.id) return true
   if (hasRole(viewer, 'compliance_officer')) return true
-  if (hasRole(viewer, 'line_manager') && (d.declarantManagerId === viewer.id || d.lineManagerId === viewer.id)) return true
+  if (hasRole(viewer, 'line_manager') && d.declarantManagerId === viewer.id) return true
   if (hasRole(viewer, 'top_management') && d.approvalSteps.includes('top_management')) return true
   return false
 }
@@ -434,24 +440,27 @@ export async function openAttachment(database: Db, viewerId: unknown, attachment
 
 /**
  * Pending declarations waiting on `managerId` go to `nextManagerId` (the deactivated person's
- * own manager, who now manages their reports), or to compliance when there is none. Returns
- * the moves for the audit trail.
+ * own manager, who now manages their reports), or to compliance when there is none, or when the
+ * next manager made the declaration themselves (review finding 2: nobody approves their own).
+ * Returns the moves for the audit trail.
  */
 export async function movePendingApprovals(tx: Tx, managerId: string, nextManagerId: string | null) {
-  return tx
+  const waiting = and(eq(declarations.lineManagerId, managerId), eq(declarations.status, 'pending'))
+  const toCompliance = {
+    lineManagerId: null,
+    approvalSteps: sql`case when 'compliance' = any(${declarations.approvalSteps})
+      then array_remove(${declarations.approvalSteps}, 'line_manager')
+      else array_replace(${declarations.approvalSteps}, 'line_manager', 'compliance') end`,
+  }
+  const moved = { id: declarations.id, approvalSteps: declarations.approvalSteps, lineManagerId: declarations.lineManagerId }
+  if (!nextManagerId) return tx.update(declarations).set(toCompliance).where(waiting).returning(moved)
+  const own = await tx
     .update(declarations)
-    .set(
-      nextManagerId
-        ? { lineManagerId: nextManagerId }
-        : {
-            lineManagerId: null,
-            approvalSteps: sql`case when 'compliance' = any(${declarations.approvalSteps})
-              then array_remove(${declarations.approvalSteps}, 'line_manager')
-              else array_replace(${declarations.approvalSteps}, 'line_manager', 'compliance') end`,
-          },
-    )
-    .where(and(eq(declarations.lineManagerId, managerId), eq(declarations.status, 'pending')))
-    .returning({ id: declarations.id, approvalSteps: declarations.approvalSteps, lineManagerId: declarations.lineManagerId })
+    .set(toCompliance)
+    .where(and(waiting, eq(declarations.declarantId, nextManagerId)))
+    .returning(moved)
+  const others = await tx.update(declarations).set({ lineManagerId: nextManagerId }).where(waiting).returning(moved)
+  return [...own, ...others]
 }
 
 /** For tests and the ticket notes: the policy label saved with a declaration. */

@@ -24,6 +24,8 @@ export const LIMITS = {
   inviteFailIp: { max: 20, windowSeconds: 60 * 60 },
   // Ticket 05: file uploads (policy PDFs, later receipts), per signed-in person.
   uploadUser: { max: 30, windowSeconds: 60 * 60 },
+  // Ticket 06: declarations, per person. Each can email an approver; real use is a few a month.
+  declarationUser: { max: 20, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Limit>
 
 export function rateKey(secret: string, purpose: string, value: string) {

@@ -23,6 +23,7 @@ import { NotFoundError, UnauthenticatedError, UserError, ValidationError } from 
 import { memoryStore, readReceiptUpload } from '../src/server/files'
 import { memoryMailer } from '../src/server/mail'
 import { publishVersion } from '../src/server/policies'
+import { LIMITS, rateKey } from '../src/server/rate-limit'
 import { deactivateUser } from '../src/server/users'
 import { createAppLogin, createTestDatabase } from './helpers/test-db'
 
@@ -136,6 +137,12 @@ describe('money', () => {
     expect(parseRinggit('RM 0.07')).toBe(7)
     expect(parseRinggit('0.1')).toBe(10)
     for (const bad of ['', '1.234', '-5', '1e3', 'abc', '10000000.01']) expect(parseRinggit(bad), bad).toBeNull()
+    expect(parseRinggit('1,234,567.89')).toBe(123456789)
+    expect(parseRinggit(' 1,000 ')).toBe(100000)
+  })
+
+  it('accepts commas only as thousands separators (review finding 4)', () => {
+    for (const bad of ['12,50', '1,2,3', '1 2 3', '1,00', ',100', '100,', '1,0000', '1,234,5']) expect(parseRinggit(bad), bad).toBeNull()
     expect(formatRinggit(123450)).toBe('RM 1,234.50')
   })
 })
@@ -258,6 +265,16 @@ describe('submitting (done when 2 and 3). Leaves: several declarations', () => {
   it('a deactivated person must sign in again', async () => {
     expect(await refusal(submitDeclaration(db, id['farid.hassan'], decl(), null, deps()))).toBeInstanceOf(UnauthenticatedError)
   })
+
+  it('is capped per person per hour, receipt or not (review finding 5)', async () => {
+    const key = rateKey(SECRET, 'declaration-user', id['meiling.ong'])
+    await owner`insert into rate_limits (key, window_start, count) values (${key}, now(), ${LIMITS.declarationUser.max})`
+    const err = await refusal(submitDeclaration(db, id['meiling.ong'], decl(), null, deps()))
+    expect(err).toBeInstanceOf(UserError)
+    expect((err as UserError).status).toBe(429)
+    expect(await owner`select 1 from declarations where declarant_id = ${id['meiling.ong']}`).toHaveLength(0)
+    await owner`delete from rate_limits where key = ${key}`
+  })
 })
 
 describe('a limit change applies to new declarations only (done when 1)', () => {
@@ -332,6 +349,21 @@ describe('receipts (done when 3)', () => {
   })
 })
 
+describe('a manager without the line_manager role (review finding 1)', () => {
+  it('can open what is routed to them, and only that', async () => {
+    // Nurul reports to Weiming, who holds top_management but not line_manager.
+    const r = await submitDeclaration(db, id['nurul.huda'], decl({ value: '600' }), { bytes: pdf, contentType: 'application/pdf' }, deps())
+    expect(r).toMatchObject({ status: 'pending', steps: ['line_manager'], lineManagerName: 'Lim Wei Ming' })
+    const [a] = await owner`select id from attachments where entity_id = ${r.id}`
+    expect((await openAttachment(db, id['weiming.lim'], a.id, store)).contentType).toBe('application/pdf')
+    // Without the role, being someone's manager alone doesn't open their noted declarations.
+    const viewer = { id: 'm', name: '', email: '', departmentId: '', managerId: null, roles: new Set(['staff'] as const) }
+    const d = { declarantId: 'x', declarantManagerId: 'm', lineManagerId: null, approvalSteps: [] }
+    expect(canReadDeclaration(viewer, d)).toBe(false)
+    expect(canReadDeclaration(viewer, { ...d, lineManagerId: 'm', approvalSteps: ['line_manager'] })).toBe(true)
+  })
+})
+
 describe('a deactivated line manager (ticket 04 carry-forward)', () => {
   it("moves their pending approvals to their own manager; noted ones don't move", async () => {
     const result = await deactivateUser(db, id['siti.aminah'], { userId: id['daniel.tan'] })
@@ -351,6 +383,24 @@ describe('a deactivated line manager (ticket 04 carry-forward)', () => {
     // Kumar's (line manager then top management) became compliance then top management.
     const [k] = await owner`select approval_steps from declarations where declarant_id = ${id['kumar.selvam']}`
     expect(k.approval_steps).toEqual(['compliance', 'top_management'])
+  })
+})
+
+describe('a deactivated manager whose own manager made the declaration (review finding 2)', () => {
+  it('that declaration goes to compliance instead, and the deactivation succeeds', async () => {
+    // Aisyah reports to Ravi and declares; then reporting lines change so Ravi reports to Aisyah.
+    await owner`update users set manager_id = ${id['ravi.chandran']} where id = ${id['aisyah.rahman']}`
+    const r = await submitDeclaration(db, id['aisyah.rahman'], decl({ value: '600' }), null, deps())
+    expect((await row(r.id)).line_manager_id).toBe(id['ravi.chandran'])
+    await owner`update users set manager_id = ${id['hafiz.ismail']} where id = ${id['aisyah.rahman']}`
+    await owner`update users set manager_id = ${id['aisyah.rahman']} where id = ${id['ravi.chandran']}`
+
+    const result = await deactivateUser(db, id['siti.aminah'], { userId: id['ravi.chandran'] })
+    expect(result.approvalsMoved).toBe(1)
+    const d = await row(r.id)
+    expect(d.line_manager_id).toBeNull()
+    expect(d.approval_steps).toEqual(['compliance'])
+    expect((await owner`select active from users where id = ${id['ravi.chandran']}`)[0].active).toBe(false)
   })
 })
 
@@ -374,8 +424,43 @@ describe('database guards, for the app and the owner', () => {
     )
   })
 
+  it('a route moves only as a deactivation moves it (review finding 6)', async () => {
+    // Nurul's is pending with Weiming (deactivated above, so it moved to compliance); make a fresh one.
+    await owner`update users set manager_id = ${id['priya.nair']} where id = ${id['nurul.huda']}`
+    const r = await submitDeclaration(db, id['nurul.huda'], decl({ value: '2500' }), null, deps())
+    expect((await row(r.id)).approval_steps).toEqual(['line_manager', 'top_management'])
+    for (const conn of [client, owner]) {
+      // Priya is still active: nothing may move it.
+      expect(await attempt(conn, (tx) => tx`update declarations set approval_steps = '{line_manager}' where id = ${r.id}`)).toBe(
+        'declarations_reroute_on_deactivation_only',
+      )
+      expect(await attempt(conn, (tx) => tx`update declarations set line_manager_id = ${id['jason.wong']} where id = ${r.id}`)).toBe(
+        'declarations_reroute_on_deactivation_only',
+      )
+      expect(
+        await attempt(conn, (tx) => tx`update declarations set line_manager_id = null, approval_steps = '{compliance,top_management}' where id = ${r.id}`),
+      ).toBe('declarations_reroute_on_deactivation_only')
+    }
+    // Once Priya is deactivated: to an active manager with the same steps, or to compliance; nothing else.
+    await owner`update users set active = false, deactivated_at = now() where id = ${id['priya.nair']}`
+    expect(await attempt(owner, (tx) => tx`update declarations set line_manager_id = ${id['jason.wong']} where id = ${r.id}`)).toBe('OK')
+    expect(await attempt(owner, (tx) => tx`update declarations set line_manager_id = ${id['daniel.tan']} where id = ${r.id}`)).toBe(
+      'declarations_reroute_on_deactivation_only',
+    )
+    expect(
+      await attempt(owner, (tx) => tx`update declarations set line_manager_id = ${id['jason.wong']}, approval_steps = '{line_manager}' where id = ${r.id}`),
+    ).toBe('declarations_reroute_on_deactivation_only')
+    expect(
+      await attempt(owner, (tx) => tx`update declarations set line_manager_id = null, approval_steps = '{compliance,top_management}' where id = ${r.id}`),
+    ).toBe('OK')
+    expect(await attempt(owner, (tx) => tx`update declarations set line_manager_id = null, approval_steps = '{compliance}' where id = ${r.id}`)).toBe(
+      'declarations_reroute_on_deactivation_only',
+    )
+    await owner`update users set active = true, deactivated_at = null where id = ${id['priya.nair']}`
+  })
+
   it('the route must match the status, and nobody is their own approver', async () => {
-    expect(await attempt(owner, (tx) => tx`update declarations set approval_steps = '{}' where id = ${toManager}`)).toBe('declarations_steps_match_status')
+    expect(await attempt(owner, (tx) => tx`update declarations set status = 'noted' where id = ${toManager}`)).toBe('declarations_steps_match_status')
     const insert = (lm: string) => (tx: postgres.TransactionSql) =>
       tx`insert into declarations (declarant_id, type, direction, counterparty, public_official, occurred_on, value_sen, description, business_reason, status, approval_steps, line_manager_id, gift_limit_id, limit_sen_at_time, second_approval_sen_at_time, policy_version_id)
          select ${id['jason.wong']}, 'gift', 'received', 'x', false, current_date, 99999, 'x', 'x', 'pending', '{line_manager}', ${lm}, gift_limit_id, 1, 1, policy_version_id from declarations where id = ${noted}`

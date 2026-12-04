@@ -4,9 +4,14 @@
 /** Largest amount anyone may enter: RM 10,000,000.00. */
 export const MAX_SEN = 1_000_000_000
 
-/** Ringgit as typed ("480", "480.00", "1,234.50", "RM 300") to sen, or null if it isn't an amount. */
+/**
+ * Ringgit as typed ("480", "480.00", "1,234.50", "RM 300") to sen, or null if it isn't an amount.
+ * Commas only as thousands separators (review finding 4): "12,50" is refused, never RM 1,250.
+ */
 export function parseRinggit(input: string): number | null {
-  const clean = input.replace(/^\s*RM\s*/i, '').replace(/[,\s]/g, '')
+  const trimmed = input.trim().replace(/^RM\s*/i, '')
+  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(trimmed)) return null
+  const clean = trimmed.replace(/,/g, '')
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(clean)) return null
   const [whole, frac = ''] = clean.split('.')
   const sen = Number(whole) * 100 + Number((frac + '00').slice(0, 2))

@@ -48,6 +48,11 @@ register must show what limit and policy applied when each was made (ARCHITECTUR
   declaration form is validated before the receipt is read.
 
 ## Notes
+- **Hospitality is checked on the total, not per person** (review finding 8): the limit is "per person per
+  occasion", but the form has no headcount, so a RM 1,000 dinner for 5 goes for approval. This errs on the safe
+  side; **question for the user** whether to add a headcount field.
+- A submission refused for the date or a missing procedure still counts against the hourly caps (review finding
+  5): the caps are high (20 declarations, 30 uploads) and counting first keeps the check outside the transaction.
 - "Within the limit" includes equal to it: only an amount above the limit needs approval (the screens' wording).
 - The approver for the line-manager step is the manager **when it was made**. If an admin changes someone's line
   manager later (not a deactivation), pending approvals stay with the earlier manager.
@@ -60,7 +65,13 @@ register must show what limit and policy applied when each was made (ARCHITECTUR
 - **Ticket 07 (decide):** approve/reject per step with a conditional update (decide once); freeze status
   transitions in the database; no self-approval at the compliance and top-management steps (another officer or
   top manager); if the declarant is the only holder of a step's role, decide who acts. "My declarations", the
-  detail pages and the register; show the receipt there. The email links point at `/declarations/:id`.
+  detail pages and the register; show the receipt there. The email links point at `/declarations/:id`, which
+  doesn't exist yet: until ticket 07 an approver following the email gets a 404 (review finding 7).
+- **Ticket 07 (review findings 1, 3 and 6):** the line-manager step is decided by the person in `line_manager_id`
+  whatever roles they hold (a manager need not have the `line_manager` role; `canReadDeclaration` already lets
+  them read it). Tests: a declarant who is the only holder of a step's role; a manager without the
+  `line_manager` role deciding. Migration 0012's `abms_freeze_declaration` lets a route move only on a
+  deactivation: ticket 07 replaces it to allow the decide transitions too.
 - **Ticket 07:** when a pending approval moves (deactivation), email the new approver.
 - **Ticket 12 (home pages):** "Awaiting your approval" from `approval_steps` and `line_manager_id`.
 - **Deploy:** the receipts bucket, as for policy PDFs (ticket 05).
