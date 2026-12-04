@@ -232,6 +232,39 @@ export const rateLimits = pgTable(
   (t) => [check('rate_limits_count_positive', sql`${t.count} > 0`)],
 )
 
+// Ticket 04: invites. An admin creates the person (no password yet) and an invite; the
+// emailed link carries a random token, and only its SHA-256 hash is stored here. Accepting
+// sets the password and `accepted_at`. A resend or a deactivation sets `cancelled_at` on
+// the open one. Rows are never deleted (brief rule 3); at most one is open per person.
+export const userInvites = pgTable(
+  'user_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    tokenHash: text('token_hash').notNull(),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('user_invites_token_hash_key').on(t.tokenHash),
+    uniqueIndex('user_invites_one_open_key')
+      .on(t.userId)
+      .where(sql`${t.acceptedAt} IS NULL AND ${t.cancelledAt} IS NULL`),
+    check('user_invites_token_hash_shape', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check('user_invites_expires_after_created', sql`${t.expiresAt} > ${t.createdAt}`),
+    check('user_invites_closed_once', sql`${t.acceptedAt} IS NULL OR ${t.cancelledAt} IS NULL`),
+    check('user_invites_not_self', sql`${t.invitedBy} <> ${t.userId}`),
+    index('user_invites_user_id_idx').on(t.userId),
+  ],
+)
+
 export type Department = typeof departments.$inferSelect
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert

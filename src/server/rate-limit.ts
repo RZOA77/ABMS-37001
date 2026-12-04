@@ -18,6 +18,8 @@ export const LIMITS = {
   resetRequestEmail: { max: 3, windowSeconds: 60 * 60 },
   resetRequestIp: { max: 20, windowSeconds: 60 * 60 },
   resetCompleteIp: { max: 20, windowSeconds: 60 * 60 },
+  // Ticket 04: opening and accepting invite links, signed out.
+  inviteIp: { max: 30, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Limit>
 
 export function rateKey(secret: string, purpose: string, value: string) {
