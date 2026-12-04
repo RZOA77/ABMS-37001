@@ -58,8 +58,10 @@ describe('app role grants', () => {
     auth_verifications: ['DELETE', 'INSERT', 'SELECT'],
     rate_limits: ['INSERT', 'SELECT', 'UPDATE'],
     departments: ['INSERT', 'SELECT', 'UPDATE'],
+    // Ticket 04: UPDATE on these two is column-level only (tested below).
+    user_invites: ['INSERT', 'SELECT'],
     user_roles: ['INSERT', 'SELECT'],
-    users: ['INSERT', 'SELECT', 'UPDATE'],
+    users: ['INSERT', 'SELECT'],
   }
   const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
 
@@ -127,10 +129,11 @@ describe('app role grants', () => {
 
   it('let the app revoke a role, but not change who holds it or which role it is', async () => {
     const jason = await userId('jason.wong@company.com.my')
+    const daniel = await userId('daniel.tan@company.com.my')
     const siti = await userId('siti.aminah@company.com.my')
     expect(
       await attempt(app, (tx) => tx`update user_roles set revoked_at = now(), revoked_by = ${siti}
-        where user_id = ${jason} and role = 'staff'`),
+        where user_id = ${daniel} and role = 'line_manager'`),
     ).toBe('OK')
     expect(
       await attempt(app, (tx) => tx`update user_roles set role = 'admin' where user_id = ${jason} and role = 'staff'`),

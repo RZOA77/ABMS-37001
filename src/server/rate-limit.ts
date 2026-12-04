@@ -18,6 +18,10 @@ export const LIMITS = {
   resetRequestEmail: { max: 3, windowSeconds: 60 * 60 },
   resetRequestIp: { max: 20, windowSeconds: 60 * 60 },
   resetCompleteIp: { max: 20, windowSeconds: 60 * 60 },
+  // Ticket 04: invite links that don't work, per IP. Only failures count (review finding 3):
+  // a whole office behind one address can open and accept their own invites freely, while
+  // guessing at tokens is still slowed.
+  inviteFailIp: { max: 20, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Limit>
 
 export function rateKey(secret: string, purpose: string, value: string) {
@@ -39,6 +43,14 @@ export async function hit(database: Db, key: string, limit: Limit): Promise<bool
       window_start = case when rate_limits.window_start <= now() - ${window}::interval then now() else rate_limits.window_start end
     returning count`)
   return Number(rows[0].count) <= limit.max
+}
+
+/** True while `key` is under its limit, without counting a hit. For "count only failures". */
+export async function under(database: Db, key: string, limit: Limit): Promise<boolean> {
+  const window = `${limit.windowSeconds} seconds`
+  const rows = await database.execute<{ count: number }>(sql`
+    select count from rate_limits where key = ${key} and window_start > now() - ${window}::interval`)
+  return rows.length === 0 || Number(rows[0].count) < limit.max
 }
 
 /**

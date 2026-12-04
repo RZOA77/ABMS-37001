@@ -19,6 +19,11 @@ export type CurrentUser = {
 
 const uuid = z.guid()
 
+// Users loaded here this request. requireUser() trusts these as they are, so a server function
+// that already has the viewer (requireViewer()) doesn't load them a second time. Only objects
+// this module created are in the set; nothing from a request can be.
+const loaded = new WeakSet<CurrentUser>()
+
 /**
  * The person behind `userId`, with only the roles they hold now. Null if the id is not
  * a valid id, nobody has it, or the account is deactivated.
@@ -41,12 +46,18 @@ export async function loadCurrentUser(database: Db, userId: unknown): Promise<Cu
     .select({ role: userRoles.role })
     .from(userRoles)
     .where(and(eq(userRoles.userId, user.id), isNull(userRoles.revokedAt)))
-  return { ...user, roles: new Set(roles.map((r) => r.role)) }
+  const current: CurrentUser = { ...user, roles: new Set(roles.map((r) => r.role)) }
+  loaded.add(current)
+  return current
 }
 
-/** Ticket 03 passes the session's user id. No user, or a deactivated one, means sign in again. */
-export async function requireUser(database: Db, userId: unknown): Promise<CurrentUser> {
-  const user = await loadCurrentUser(database, userId)
+/**
+ * The acting person, from a user id or from the viewer requireViewer() already loaded for this
+ * request. No user, or a deactivated one, means sign in again.
+ */
+export async function requireUser(database: Db, who: unknown): Promise<CurrentUser> {
+  if (typeof who === 'object' && who !== null && loaded.has(who as CurrentUser)) return who as CurrentUser
+  const user = await loadCurrentUser(database, who)
   if (!user) throw new UnauthenticatedError()
   return user
 }

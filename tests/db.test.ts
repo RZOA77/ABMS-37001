@@ -44,11 +44,11 @@ describe('migrations', () => {
     await expect(runMigrations(testDb.url)).resolves.toBeUndefined()
   })
 
-  it('create the tables of tickets 01 to 03', async () => {
+  it('create the tables of tickets 01 to 04', async () => {
     const rows = await sql`select table_name from information_schema.tables where table_schema = 'public' order by 1`
     expect(rows.map((r) => r.table_name)).toEqual([
       'audit_events', 'auth_accounts', 'auth_sessions', 'auth_verifications',
-      'departments', 'rate_limits', 'user_roles', 'users',
+      'departments', 'rate_limits', 'user_invites', 'user_roles', 'users',
     ])
   })
 })
@@ -92,8 +92,9 @@ describe('seed', () => {
     // Changes made after seeding: a new manager, a cleared manager, a revoked role.
     await sql`update users set manager_id = ${lim} where email = 'aisyah.rahman@company.com.my'`
     await sql`update users set manager_id = null where email = 'kumar.selvam@company.com.my'`
+    // Not Siti's admin role: she is the only admin, and the last admin can't be revoked (ticket 04).
     await sql`update user_roles set revoked_at = now(), revoked_by = ${lim}
-              where role = 'admin' and user_id = (select id from users where email = 'siti.aminah@company.com.my')`
+              where role = 'line_manager' and user_id = (select id from users where email = 'daniel.tan@company.com.my')`
 
     await seed(testDb.url)
 
@@ -108,7 +109,7 @@ describe('seed', () => {
     expect(kumar.manager_id).toBeNull()
     const current = await sql`
       select 1 from user_roles r join users u on u.id = r.user_id
-      where u.email = 'siti.aminah@company.com.my' and r.role = 'admin' and r.revoked_at is null`
+      where u.email = 'daniel.tan@company.com.my' and r.role = 'line_manager' and r.revoked_at is null`
     expect(current.length).toBe(0)
   })
 

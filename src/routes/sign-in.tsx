@@ -6,9 +6,10 @@ import { homeFor, safeReturnPath } from '../lib/navigation'
 import { getViewer } from '../server/viewer.functions'
 
 export const Route = createFileRoute('/sign-in')({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string; reset?: 'done' } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; reset?: 'done'; account?: 'ready' } => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
     reset: search.reset === 'done' ? 'done' : undefined,
+    account: search.account === 'ready' ? 'ready' : undefined,
   }),
   // Already signed in: straight to where they were going, or their home.
   beforeLoad: ({ context, search }) => {
@@ -18,7 +19,7 @@ export const Route = createFileRoute('/sign-in')({
 })
 
 function SignIn() {
-  const { redirect: returnTo, reset } = Route.useSearch()
+  const { redirect: returnTo, reset, account } = Route.useSearch()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -54,6 +55,9 @@ function SignIn() {
           </div>
           {reset === 'done' ? (
             <div className="callout green" role="status">Your password was changed. Sign in with the new one.</div>
+          ) : null}
+          {account === 'ready' ? (
+            <div className="callout green" role="status">Your account is ready. Sign in with your new password.</div>
           ) : null}
           {error ? (
             <div className="callout red" role="alert">{error}</div>
