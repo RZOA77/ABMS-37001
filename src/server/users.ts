@@ -32,7 +32,7 @@ import {
 } from './db/schema'
 import type { Mailer } from './mail'
 import { MIN_PASSWORD_LENGTH } from './auth'
-import { hit, LIMITS, rateKey } from './rate-limit'
+import { hit, LIMITS, rateKey, under } from './rate-limit'
 import { NotFoundError, parseInput, UserError } from './errors'
 
 export const INVITE_DAYS = 5
@@ -158,6 +158,8 @@ export type UserDetail = {
   /** True for an admin: the page shows the forms. Compliance gets the same page read-only. */
   canManage: boolean
   isSelf: boolean
+  /** The edit form's choices: admins only, null for compliance. */
+  options: UserFormOptions | null
 }
 
 export async function getUserDetail(database: Db, viewerId: unknown, targetId: unknown): Promise<UserDetail> {
@@ -205,6 +207,7 @@ export async function getUserDetail(database: Db, viewerId: unknown, targetId: u
     directReports: reports,
     canManage: hasRole(viewer, 'admin'),
     isSelf: id === viewer.id,
+    options: hasRole(viewer, 'admin') ? await formOptions(database) : null,
   }
 }
 
@@ -217,6 +220,10 @@ export type UserFormOptions = {
 export async function getUserFormOptions(database: Db, viewerId: unknown): Promise<UserFormOptions> {
   const viewer = await requireUser(database, viewerId)
   requireRole(viewer, 'admin')
+  return formOptions(database)
+}
+
+async function formOptions(database: Db): Promise<UserFormOptions> {
   const depts = await database.select({ id: departments.id, name: departments.name }).from(departments).orderBy(asc(departments.name))
   const managers = await database
     .select({ id: users.id, name: users.name })
@@ -324,6 +331,8 @@ function friendly(err: unknown): never {
       throw new UserError(LAST_ADMIN, 409)
     case 'users_manager_no_loop':
       throw new UserError(MANAGER_LOOP)
+    case 'users_email_shape':
+      throw new UserError('Enter a work email such as name@company.com.my.')
     case 'users_email_key':
       throw new UserError('Someone with this email already has an account.', 409)
     case 'user_roles_staff_kept':
@@ -425,9 +434,11 @@ export async function updateUser(database: Db, actorId: unknown, input: unknown)
           .set(changes)
           .where(eq(users.id, data.userId))
           .returning({ name: users.name, departmentId: users.departmentId, managerId: users.managerId })
-        const was = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as keyof typeof before]]))
-        const now = Object.fromEntries(Object.keys(changes).map((k) => [k, after[k as keyof typeof after]]))
-        record({ entityType: 'user', entityId: data.userId, action: 'update', before: was, after: now })
+        // One event per field changed (review finding 2), so the trail can be read as
+        // "who changed this person's manager, and when" without diffing.
+        for (const k of Object.keys(changes) as Array<keyof typeof after>) {
+          record({ entityType: 'user', entityId: data.userId, action: 'update', before: { [k]: before[k] }, after: { [k]: after[k] } })
+        }
       }
 
       const held = await tx
@@ -530,7 +541,10 @@ export async function reactivateUser(database: Db, actorId: unknown, input: unkn
     if (!before) throw new NotFoundError()
     if (before.active) throw new UserError('This account is already active.', 409)
     await tx.update(users).set({ active: true, deactivatedAt: null }).where(eq(users.id, userId))
-    record({ entityType: 'user', entityId: userId, action: 'reactivate', before: { active: false }, after: { active: true } })
+    // Again here, not only on deactivation: a sign-in racing the deactivation could have left a
+    // session row behind, and it must not come back to life now (review finding 1).
+    const ended = await tx.delete(authSessions).where(eq(authSessions.userId, userId)).returning({ id: authSessions.id })
+    record({ entityType: 'user', entityId: userId, action: 'reactivate', before: { active: false }, after: { active: true, sessionsEnded: ended.length } })
     return { ok: true as const }
   })
 }
@@ -670,15 +684,28 @@ async function openInvite(database: Db | Tx, token: string, lock: boolean) {
 
 export type InviteSummary = { email: string; name: string; inviter: string; expiresAt: Date }
 
-export async function getInvite(database: Db, token: unknown, req: InviteRequest): Promise<InviteSummary | null> {
-  if (!(await hit(database, rateKey(req.secret, 'invite-ip', req.ip), LIMITS.inviteIp))) throw new UserError(TOO_MANY, 400)
-  const parsed = tokenInput.safeParse(token)
-  if (!parsed.success) return null
-  const invite = await openInvite(database, parsed.data, false)
-  return invite ? { email: invite.email, name: invite.name, inviter: invite.inviter, expiresAt: invite.expiresAt } : null
+const TOO_MANY = 'Too many attempts. Please wait and try again later.'
+const failKey = (req: InviteRequest) => rateKey(req.secret, 'invite-fail-ip', req.ip)
+
+/** Refuse once this IP has had too many links that didn't work. Working links cost nothing. */
+async function checkInviteLimit(database: Db, req: InviteRequest) {
+  if (!(await under(database, failKey(req), LIMITS.inviteFailIp))) throw new UserError(TOO_MANY, 429)
 }
 
-const TOO_MANY = 'Too many attempts. Please wait and try again later.'
+async function countInviteFailure(database: Db, req: InviteRequest) {
+  await hit(database, failKey(req), LIMITS.inviteFailIp)
+}
+
+export async function getInvite(database: Db, token: unknown, req: InviteRequest): Promise<InviteSummary | null> {
+  await checkInviteLimit(database, req)
+  const parsed = tokenInput.safeParse(token)
+  const invite = parsed.success ? await openInvite(database, parsed.data, false) : null
+  if (!invite) {
+    await countInviteFailure(database, req)
+    return null
+  }
+  return { email: invite.email, name: invite.name, inviter: invite.inviter, expiresAt: invite.expiresAt }
+}
 
 const acceptInput = z.object({
   token: tokenInput,
@@ -686,13 +713,19 @@ const acceptInput = z.object({
 })
 
 export async function acceptInvite(database: Db, input: unknown, req: InviteRequest) {
-  if (!(await hit(database, rateKey(req.secret, 'invite-ip', req.ip), LIMITS.inviteIp))) throw new UserError(TOO_MANY, 400)
+  await checkInviteLimit(database, req)
   const parsedToken = tokenInput.safeParse((input as { token?: unknown } | null)?.token)
-  if (!parsedToken.success) throw new UserError(INVITE_LINK_FAILED)
+  // Checked before any lock (review nit 8): a link that doesn't work never waits on, or
+  // holds up, an admin's change.
+  if (!parsedToken.success || !(await openInvite(database, parsedToken.data, false))) {
+    await countInviteFailure(database, req)
+    throw new UserError(INVITE_LINK_FAILED)
+  }
   const { token, password } = parseInput(acceptInput, input)
   const hash = await hashPassword(password)
   return audited(database, null, async (tx, record) => {
-    // A deactivation or resend for this person may be running: take turns with it.
+    // A deactivation or resend for this person may be running: take turns with it, then
+    // look again, since either may have closed the invite meanwhile.
     await lockUserAdmin(tx, null)
     const invite = await openInvite(tx, token, true)
     if (!invite) throw new UserError(INVITE_LINK_FAILED)
@@ -730,10 +763,13 @@ export async function sendResetLink(
   if (!person) throw new NotFoundError()
   if (!person.active) throw new UserError('This account is deactivated.', 409)
   if (!person.withPassword) throw new UserError("They haven't set a password yet. Resend the invite instead.", 409)
+  // Sent first, then recorded (review nit 6): a refused or failed send leaves no "sent" event.
+  // Better Auth's own password_reset_requested event (actor: none) is written as well; this
+  // one says which admin asked.
+  await send(person.email)
   await audited(database, actor.id, async (_tx, record) => {
     record({ entityType: 'user', entityId: userId, action: 'password_reset_link_sent', after: { by: 'admin' } })
   })
-  await send(person.email)
   return { ok: true as const }
 }
 

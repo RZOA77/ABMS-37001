@@ -12,7 +12,7 @@ import '@tanstack/react-start/server-only'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { audited } from './audit'
 import { db, type Db } from './db/client'
 import { authAccounts, authSessions, authVerifications, users } from './db/schema'
@@ -76,6 +76,20 @@ async function isActive(database: Db, userId: string) {
   return row?.active === true
 }
 
+/**
+ * Active and has a password. Reset links are only for these: Better Auth would otherwise
+ * create a password for someone who never accepted their invite, skipping it (ticket 04
+ * review finding 4). Invited people get a new invite from an admin instead.
+ */
+async function canReset(database: Db, userId: string) {
+  if (!(await isActive(database, userId))) return false
+  const [account] = await database
+    .select({ id: authAccounts.id })
+    .from(authAccounts)
+    .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, 'credential')))
+  return Boolean(account)
+}
+
 function signInFailed() {
   return new APIError('UNAUTHORIZED', { code: 'INVALID_EMAIL_OR_PASSWORD', message: SIGN_IN_FAILED })
 }
@@ -136,8 +150,9 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
       resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, token }) => {
-        // Deactivated people get nothing, and the answer on screen is the same as for anyone.
-        if (!(await isActive(database, user.id))) return
+        // Deactivated or not yet set up (no password): nothing is sent, and the answer on
+        // screen is the same as for anyone.
+        if (!(await canReset(database, user.id))) return
         await recordUserEvent(database, null, user.id, 'password_reset_requested', { method: 'email_link' })
         const url = new URL('/reset-password', baseURL)
         url.searchParams.set('token', token)
@@ -226,7 +241,7 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
           const token = ctx.body?.token ?? ctx.query?.token
           if (typeof token === 'string') {
             const found = await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`)
-            if (found && !(await isActive(database, found.value))) {
+            if (found && !(await canReset(database, found.value))) {
               throw new APIError('BAD_REQUEST', { code: 'INVALID_TOKEN', message: 'This link has expired or was already used.' })
             }
           }

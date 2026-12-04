@@ -134,6 +134,9 @@ describe('who may use user admin (done when 1)', () => {
     expect(rows.map((r) => r.email)).toContain('jason.wong@company.com.my')
     const detail = await getUserDetail(db, id['priya.nair'], id['jason.wong'])
     expect(detail.canManage).toBe(false)
+    // No edit-form choices (the list of everyone active) for a reader.
+    expect(detail.options).toBeNull()
+    expect((await getUserDetail(db, id['siti.aminah'], id['jason.wong'])).options?.managers.length).toBeGreaterThan(0)
     expect(detail.email).toBe('jason.wong@company.com.my')
     for (const [name, call] of calls.slice(2)) {
       expect(await refusal(call(id['priya.nair'])), name).toBeInstanceOf(NotFoundError)
@@ -178,11 +181,15 @@ describe('edit a person (done when 2, 3, 4)', () => {
     const [u] = await owner`select name, department_id, manager_id from users where id = ${jason}`
     expect(u).toEqual({ name: 'Jason Wong Wei Jie', department_id: dept.Procurement, manager_id: id['ravi.chandran'] })
     expect(await currentRoles(jason)).toEqual(['staff', 'line_manager'])
-    expect(await eventCount()).toBe(before + 2)
-    const [update] = (await events(jason)).filter((e) => e.action === 'update')
-    expect(update.actor_id).toBe(id['siti.aminah'])
-    expect(update.before).toEqual({ name: 'Jason Wong', departmentId: dept.Finance, managerId: id['daniel.tan'] })
-    expect(update.after).toEqual({ name: 'Jason Wong Wei Jie', departmentId: dept.Procurement, managerId: id['ravi.chandran'] })
+    // Three fields and one role: four events, one per change (review finding 2).
+    expect(await eventCount()).toBe(before + 4)
+    const updates = (await events(jason)).filter((e) => e.action === 'update')
+    expect(updates.every((e) => e.actor_id === id['siti.aminah'])).toBe(true)
+    expect(updates.map((e) => [e.before, e.after])).toEqual([
+      [{ name: 'Jason Wong' }, { name: 'Jason Wong Wei Jie' }],
+      [{ departmentId: dept.Finance }, { departmentId: dept.Procurement }],
+      [{ managerId: id['daniel.tan'] }, { managerId: id['ravi.chandran'] }],
+    ])
   })
 
   it('saving with nothing changed writes nothing', async () => {
@@ -409,6 +416,20 @@ describe('deactivate and reactivate (done when 6)', () => {
     expect(fresh.status).toBe(200)
   })
 
+  it('reactivating ends any session left from a sign-in that raced the deactivation (review finding 1)', async () => {
+    const kumar = id['kumar.selvam']
+    await deactivateUser(db, id['siti.aminah'], { userId: kumar })
+    // What a sign-in racing the deactivation could leave behind: a session row for someone inactive.
+    const live = await signIn('jason.wong@company.com.my')
+    await owner`update auth_sessions set user_id = ${kumar} where user_id = ${id['jason.wong']}`
+    expect(await viewerFromHeaders(db, auth, live.headers)).toBeNull()
+    await reactivateUser(db, id['siti.aminah'], { userId: kumar })
+    expect(await viewerFromHeaders(db, auth, live.headers)).toBeNull()
+    const [{ n }] = await owner`select count(*)::int as n from auth_sessions where user_id = ${kumar}`
+    expect(n).toBe(0)
+    expect((await events(kumar)).at(-1)).toMatchObject({ action: 'reactivate', after: { active: true, sessionsEnded: 1 } })
+  })
+
   it('a person with no manager: their reports end up with no manager (declarations go to compliance)', async () => {
     // Lim Wei Ming has no manager; deactivating him leaves his reports with none.
     const lim = id['weiming.lim']
@@ -508,16 +529,46 @@ describe('invites (done when 7, 8)', () => {
     expect(((await refusal(acceptInvite(db, { token, password: 'a long enough password' }, req()))) as Error).message).toBe(INVITE_LINK_FAILED)
   })
 
+  it('an invite for someone deactivated outside the app is refused too', async () => {
+    mail.sent.length = 0
+    const { userId } = await inviteUser(db, id['siti.aminah'], form('switched.off@company.com.my'), deps())
+    const token = tokenFrom(mail.sent[0].text)
+    // Not through deactivateUser, so the invite stays open: the account check must still refuse it.
+    await owner`update users set active = false, deactivated_at = now() where id = ${userId}`
+    expect(await getInvite(db, token, req())).toBeNull()
+    expect(((await refusal(acceptInvite(db, { token, password: 'a long enough password' }, req()))) as Error).message).toBe(INVITE_LINK_FAILED)
+    const [{ n }] = await owner`select count(*)::int as n from auth_accounts where user_id = ${userId}`
+    expect(n).toBe(0)
+  })
+
+  it('"Forgot password" sends nothing to someone who has not accepted their invite (review finding 4)', async () => {
+    mail.sent.length = 0
+    await inviteUser(db, id['siti.aminah'], form('not.yet@company.com.my'), deps())
+    mail.sent.length = 0
+    const res = await auth.handler(new Request(`${BASE}/api/auth/request-password-reset`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: BASE },
+      body: JSON.stringify({ email: 'not.yet@company.com.my' }),
+    }))
+    expect(res.status).toBe(200)
+    expect(mail.sent).toHaveLength(0)
+  })
+
   it('a malformed token gets the same answer as a wrong one', async () => {
     expect(((await refusal(acceptInvite(db, { token: '../../etc', password: 'a long enough password' }, req()))) as Error).message).toBe(INVITE_LINK_FAILED)
     expect(await getInvite(db, 'nope', req())).toBeNull()
   })
 
-  it('opening and accepting invites is rate-limited per IP', async () => {
+  it('links that work cost nothing; links that fail are rate-limited per IP (review finding 3)', async () => {
     const same = { secret: SECRET, ip: '192.0.2.77' }
-    for (let i = 0; i < 30; i++) await getInvite(db, 'x'.repeat(43), same)
-    const err = (await refusal(getInvite(db, 'x'.repeat(43), same))) as UserError
+    mail.sent.length = 0
+    await inviteUser(db, id['siti.aminah'], form('busy.office@company.com.my'), deps())
+    const good = tokenFrom(mail.sent[0].text)
+    for (let i = 0; i < 40; i++) expect(await getInvite(db, good, same)).not.toBeNull()
+    for (let i = 0; i < 20; i++) await getInvite(db, 'x'.repeat(43), same)
+    const err = (await refusal(getInvite(db, good, same))) as UserError
     expect(err.message).toMatch(/Too many/)
+    expect(err.status).toBe(429)
     expect(await refusal(acceptInvite(db, { token: 'x'.repeat(43), password: 'a long enough password' }, same))).toBeInstanceOf(UserError)
     // Counted in the database, under a hash: the IP itself is never stored.
     const [{ n }] = await owner`select count(*)::int as n from rate_limits where key like '%192.0.2.77%'`
@@ -531,6 +582,13 @@ describe('password reset link from an admin', () => {
     await sendResetLink(db, id['siti.aminah'], { userId: id['jason.wong'] }, async (email) => void sent.push(email))
     expect(sent).toEqual(['jason.wong@company.com.my'])
     expect((await events(id['jason.wong'])).at(-1)).toMatchObject({ action: 'password_reset_link_sent', actor_id: id['siti.aminah'] })
+  })
+
+  it('a send that fails leaves no "sent" event', async () => {
+    const before = await eventCount()
+    const err = await refusal(sendResetLink(db, id['siti.aminah'], { userId: id['jason.wong'] }, async () => { throw new UserError('Too many') }))
+    expect(err).toBeInstanceOf(UserError)
+    expect(await eventCount()).toBe(before)
   })
 
   it('refuses someone with no password yet, or deactivated', async () => {

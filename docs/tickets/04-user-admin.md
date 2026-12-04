@@ -77,6 +77,27 @@ forward to this ticket from tickets 01–03.
 - **Ticket 05 (two-step sign-in):** accepting an invite should go straight on to setting up the authenticator, as in
   the AcceptInvite mockup; and show "Two-step sign-in: on/off" on user detail again.
 - **CSV import ticket:** reuse `inviteUser()` per row, in one transaction per row, so each person is audited the same way.
+- **Deploy:** the invite failure limit is per IP; requests without `x-real-ip`/`x-forwarded-for` share one `unknown`
+  bucket. True on Vercel only (same as ticket 03's note on per-IP limits).
+
+## Review (different-model review, ARCHITECTURE §10)
+Sonnet reviewer (`ticket-reviewer` instructions; the repo agent wasn't loaded in this session, so its definition was given
+verbatim to a Sonnet agent).
+
+**Round 1** (`0de4b24`): CHANGES NEEDED. 2 should-fix, 3 carry-forward, 4 nits.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | A sign-in racing a deactivation could leave a session row that works again after reactivation | should-fix | **Fixed.** Reactivation deletes the person's sessions too. Tested with a leftover session row. |
+| 2 | Name, department and manager changes were one audit event, not one per change | should-fix | **Fixed.** One `update` event per field. Test checks each. |
+| 3 | Invite rate limit (30/h per IP, counting every lookup) would lock out an office onboarding together | carry-forward | **Fixed here instead.** Only links that fail count (20/h per IP); working links are free. Tested both ways. The `unknown`-IP bucket is a deploy note (above). |
+| 4 | "Forgot password" lets an invitee set a password without the invite | carry-forward (unverified) | **Fixed here instead.** Confirmed in Better Auth's source (it creates the password). Reset links now go only to active people who already have a password. Tested. |
+| 5 | Pending approvals don't move when a manager is deactivated | carry-forward | Already carried forward to the declarations ticket. |
+| 6 | Admin's reset-link event written before the send | nit | **Fixed.** Recorded after a successful send; a failed send leaves no event. Tested. |
+| 7 | Rate-limit refusal returned 400 | nit | **Fixed.** 429. |
+| 8 | Signed-out accepts took the admin locks before checking the token | nit | **Fixed.** Token checked first, without locks; locks only once an open invite is found, then looked up again. |
+| 9 | An email Zod accepts but the database's shape check refuses would be a 500 | nit | **Fixed.** Mapped to the same "enter a work email" message. |
+| Test gaps | Function layer untested; deactivated branch in accept never hit; no-DELETE not asserted | — | Edit-form options moved into `getUserDetail()` and tested (none for compliance). The deactivated branch now has its own test. No-DELETE: the grants test already asserts the exact privilege list per table, which has no DELETE on `users`, `user_roles` or `user_invites`. The server-function wrappers stay checked by reading: they need a live request context. |
 
 ## Not in this ticket
 - Two-step sign-in (TOTP): ticket 05.

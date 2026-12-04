@@ -62,10 +62,7 @@ export const getUserDetailFn = createServerFn({ method: 'GET' })
   .validator(passThrough)
   .handler(({ data }) =>
     load(async () => {
-      const viewer = await requireViewer()
-      const detail = await people.getUserDetail(db(), viewer, data)
-      // The edit form's choices, for admins only; compliance reads.
-      const options = detail.canManage ? await people.getUserFormOptions(db(), viewer) : null
+      const { options, ...detail } = await people.getUserDetail(db(), await requireViewer(), data)
       return { detail, options }
     }),
   )

@@ -27,7 +27,7 @@ export class NotFoundError extends Error {
 export class UserError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 409 = 400,
+    readonly status: 400 | 409 | 429 = 400,
   ) {
     super(message)
     this.name = 'UserError'
