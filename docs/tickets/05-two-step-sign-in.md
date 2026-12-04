@@ -1,6 +1,6 @@
 # Ticket 05 · Two-step sign-in (authenticator app)
 
-**Status:** built on branch `feature/05-two-step-sign-in` (based on `main` after ticket 04, `db85098`). Review: see below.
+**Status:** done on branch `feature/05-two-step-sign-in` (based on `main` after ticket 04, `db85098`). Review passed (2 rounds).
 
 ## Why
 A password alone is the only thing between an outsider and the registers: declarations, due diligence and,
@@ -138,3 +138,10 @@ Step 1 → Step 2 → their home.
 | 6 | A code attempt refused by the rate limit isn't audited | nit | **Answered.** Deliberate, as for ticket 03's password limits: once limited, every further request would add a row, so an attacker could flood the trail. The wrong codes that led to the limit are each audited. Done when 1 now says so. |
 | 7 | A right code's step is used up before Better Auth's own checks; if Better Auth then refuses (lockout, a reset racing), the person waits for the next code | nit | **Answered.** Accepted: taking the step first is what makes two requests with the same code safe, and the cost is at most 30 seconds in a case that is already a refusal. |
 | 8 | If the response after setup is lost, the backup codes are never seen | nit | **Answered.** Two-step is on, so the person signs in with their app and uses My profile → "Use a new phone" (with the same phone), which issues a fresh set. Showing remaining codes / new codes on their own stays out of scope (decision 4). |
+
+**Round 2** (`9dc9419`): **PASS.** Findings 1 and 5 confirmed fixed (the reviewer tried the new tests against a
+dropped cookie and a wrong flag); 2, 3, 4 accepted as carried forward; 6, 7, 8 answers accepted. No new findings.
+189 tests, build, tsc and db:check pass; no secret, `otpauth://` or two-step table name in the browser bundle.
+
+**Result:** 2 rounds, final verdict **PASS**. Findings: 0 blocker, 1 should-fix (fixed), 3 carry-forward (deploy,
+notifications ticket, every later feature ticket), 4 nits (1 fixed, 3 answered).
