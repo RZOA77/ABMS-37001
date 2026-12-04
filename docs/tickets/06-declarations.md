@@ -13,6 +13,11 @@ register must show what limit and policy applied when each was made (ARCHITECTUR
 - **Receipts:** go through the file-storage interface from ticket 05 (local disk in development); the real bucket
   comes when the provider is chosen.
 - **Order:** ticket 05 (Policies) was built first, so each declaration can point at a procedure version.
+- **Hospitality headcount** (decided 4 Dec 2026, after review finding 8): hospitality asks the number of people
+  (including the declarant) and who attended. The limit is checked per person (value > limit × headcount, no
+  rounding); the RM 2,000 second approval stays on the total. Both are saved, can't be changed, and only
+  hospitality has them (CHECK `declarations_headcount_by_type`). The headcount goes in the audit trail; who attended
+  stays in the record only, like the description. Gifts stay "each"; donations have no limit.
 
 ## What it delivers
 - **Gift limits** (`/settings/limits`, compliance only; others 404): hospitality, gift and second-approval amounts,
@@ -48,9 +53,8 @@ register must show what limit and policy applied when each was made (ARCHITECTUR
   declaration form is validated before the receipt is read.
 
 ## Notes
-- **Hospitality is checked on the total, not per person** (review finding 8): the limit is "per person per
-  occasion", but the form has no headcount, so a RM 1,000 dinner for 5 goes for approval. This errs on the safe
-  side; **question for the user** whether to add a headcount field.
+- Migration 0013 adds the headcount CHECK to `declarations`; it would fail on a database that already holds
+  hospitality declarations made without one. None does: ticket 06 has reached no shared database (local only).
 - A submission refused for the date or a missing procedure still counts against the hourly caps (review finding
   5): the caps are high (20 declarations, 30 uploads) and counting first keeps the check outside the transaction.
 - "Within the limit" includes equal to it: only an amount above the limit needs approval (the screens' wording).
@@ -90,7 +94,7 @@ Sonnet reviewer (`ticket-reviewer` instructions).
 | 5 | No rate limit on declarations without a receipt | nit | **Fixed.** 20 per person per hour. Tested. Rejected submissions still count: **answered** (Notes). |
 | 6 | The routing grant let the app rewrite any pending route | nit | **Fixed.** Migration 0012: a route moves only as a deactivation moves it, for the owner too. Tested. Ticket 07 replaces the function. |
 | 7 | Email link points at a page that doesn't exist until ticket 07 | nit | **Carried forward to ticket 07** (noted there). |
-| 8 | Hospitality limit is per person, but the form has no headcount | nit | **Answered.** Checking the total errs on the safe side; asked the user whether to add a headcount (Notes). |
+| 8 | Hospitality limit is per person, but the form has no headcount | nit | **Fixed** after the user decided: number of people and who attended, checked per person (Decisions). Tested. |
 
 **Round 2** (`014453d`): **PASS WITH NOTES.** All eight confirmed; one new nit.
 
@@ -98,5 +102,4 @@ Sonnet reviewer (`ticket-reviewer` instructions).
 |---|---|---|---|
 | 9 | `parseRinggit` accepted a leading zero before a comma group (`0,500` → RM 500) | nit | **Fixed** after round 2 (first group must start 1–9). Tested; not re-reviewed, as the verdict was already a pass. |
 
-**Result:** 2 rounds, final verdict **PASS WITH NOTES**. Findings: 0 blocker, 2 should-fix (fixed), 1 carry-forward
-(ticket 07), 6 nits (4 fixed, 1 carried forward to 07, 1 answered and asked of the user).
+**Round 3** (headcount, added after the user's decision): see below.

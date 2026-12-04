@@ -404,6 +404,10 @@ export const declarations = pgTable(
     occurredOn: date('occurred_on').notNull(),
     // Brief rule 5: integer sen.
     valueSen: bigint('value_sen', { mode: 'number' }).notNull(),
+    // Hospitality only (decided 4 Dec 2026): its limit is per person per occasion, so the value
+    // is checked per head. Who attended is asked too, so the headcount can be checked.
+    headcount: integer('headcount'),
+    attendees: text('attendees'),
     description: text('description').notNull(),
     businessReason: text('business_reason').notNull(),
     status: declarationStatusEnum('status').notNull(),
@@ -441,6 +445,13 @@ export const declarations = pgTable(
     // Brief rule 2: nobody approves their own declaration.
     check('declarations_not_own_manager', sql`${t.lineManagerId} IS NULL OR ${t.lineManagerId} <> ${t.declarantId}`),
     check('declarations_limit_by_type', sql`(${t.type} = 'donation') = (${t.limitSenAtTime} IS NULL)`),
+    check(
+      'declarations_headcount_by_type',
+      sql`(${t.type} = 'hospitality') = (${t.headcount} IS NOT NULL)
+        AND (${t.type} = 'hospitality') = (${t.attendees} IS NOT NULL)
+        AND (${t.headcount} IS NULL OR ${t.headcount} BETWEEN 1 AND 1000)
+        AND (${t.attendees} IS NULL OR length(btrim(${t.attendees})) > 0)`,
+    ),
     index('declarations_declarant_idx').on(t.declarantId, t.createdAt),
     index('declarations_line_manager_idx').on(t.lineManagerId).where(sql`${t.status} = 'pending'`),
   ],

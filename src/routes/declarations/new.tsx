@@ -16,7 +16,7 @@ export const Route = createFileRoute('/declarations/new')({
 type Issue = { path: string; message: string }
 type Submitted = { reference: string; status: 'noted' | 'pending'; steps: string[]; lineManagerName: string | null; emailed: boolean }
 
-const TYPE_LABEL: Record<DeclarationType, string> = { gift: 'gifts', hospitality: 'hospitality', donation: 'donations' }
+const TYPE_LABEL: Record<DeclarationType, string> = { gift: 'gifts', hospitality: 'hospitality (per person)', donation: 'donations' }
 
 function NewDeclaration() {
   const form = Route.useLoaderData()
@@ -24,13 +24,20 @@ function NewDeclaration() {
   const [type, setType] = useState<DeclarationType>('hospitality')
   const [value, setValue] = useState('')
   const [official, setOfficial] = useState(false)
+  const [people, setPeople] = useState('1')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; issues: Issue[] } | null>(null)
   const [done, setDone] = useState<Submitted | null>(null)
   const [formKey, setFormKey] = useState(0)
 
   const sen = value.trim() ? parseRinggit(value) : null
-  const preview = sen ? routeFor({ type, valueSen: sen, publicOfficial: official, hasManager: !!form.managerName }, form.limits) : null
+  const headcount = type === 'hospitality' && /^\d{1,4}$/.test(people.trim()) && Number(people) >= 1 ? Number(people) : null
+  const preview =
+    sen && (type !== 'hospitality' || headcount)
+      ? routeFor({ type, valueSen: sen, publicOfficial: official, hasManager: !!form.managerName, headcount }, form.limits)
+      : null
+  // Shown only; the route is decided by limit × headcount, without rounding.
+  const perPersonSen = sen && headcount && headcount > 1 ? Math.round(sen / headcount) : null
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -51,6 +58,7 @@ function NewDeclaration() {
     setDone(result as Submitted)
     setValue('')
     setOfficial(false)
+    setPeople('1')
     setFormKey((k) => k + 1)
     window.scrollTo({ top: 0 })
   }
@@ -114,6 +122,17 @@ function NewDeclaration() {
               {value.trim() && !sen ? <span className="hint" style={{ color: '#8b1a1a' }}>Enter an amount like 480 or 480.00</span> : null}
             </label>
           </div>
+          {type === 'hospitality' ? (
+            <div className="grid2">
+              <label className="f">Number of people <span className="hint">Everyone at the occasion, including you</span>
+                <input className="i" name="headcount" inputMode="numeric" required value={people} onChange={(e) => setPeople(e.target.value)} aria-invalid={people.trim() !== '' && !headcount} />
+                {people.trim() && !headcount ? <span className="hint" style={{ color: '#8b1a1a' }}>Enter a whole number, 1 or more</span> : null}
+              </label>
+              <label className="f">Who attended <span className="hint">Names, or the companies and how many from each</span>
+                <textarea className="i" name="attendees" rows={2} required maxLength={1000} />
+              </label>
+            </div>
+          ) : null}
           <label className="f">Description<textarea className="i" name="description" rows={3} required maxLength={2000} /></label>
           <label className="f">Business reason<textarea className="i" name="businessReason" rows={2} required maxLength={1000} /></label>
           <label className="f">Receipt or photo <span className="hint">Optional. PDF, JPEG or PNG, up to 4 MB.</span><input className="i" type="file" name="receipt" accept="application/pdf,image/jpeg,image/png" /></label>
@@ -125,8 +144,9 @@ function NewDeclaration() {
         <aside className="card stack callout amber" style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 12, padding: '20px 24px' }} aria-live="polite">
           <h2 className="h2" style={{ fontSize: 15 }}>Limit check</h2>
           <div style={{ fontSize: 28, fontWeight: 700 }}>{sen ? formatRinggit(sen) : '—'}</div>
+          {perPersonSen ? <div style={{ fontSize: 14, marginTop: -8 }}>{formatRinggit(perPersonSen)} per person, {headcount} people</div> : null}
           <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-            {!preview ? 'Enter a value to check it against the limit.'
+            {!preview ? (sen && type === 'hospitality' ? 'Enter the number of people to check it against the limit.' : 'Enter a value to check it against the limit.')
               : preview.status === 'noted' ? <>Within the <strong>{formatRinggit(preview.limitSen!)}</strong> limit for {TYPE_LABEL[type]}. It will be recorded as <strong>Noted</strong>, no approval needed.</>
               : <>
                   {type === 'donation' ? 'Donations and sponsorships always need approval. ' : official ? 'A public official is involved. ' : <>Above the <strong>{formatRinggit(preview.limitSen!)}</strong> limit for {TYPE_LABEL[type]}. </>}

@@ -92,6 +92,20 @@
       "when": 1796362327024,
       "tag": "0012_declarations_reroute_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796362967170,
+      "tag": "0013_hospitality_headcount",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796362986595,
+      "tag": "0014_freeze_headcount",
+      "breakpoints": true
     }
   ]
 }

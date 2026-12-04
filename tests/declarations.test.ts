@@ -48,6 +48,8 @@ const decl = (over: Record<string, unknown> = {}) => ({
   publicOfficial: false,
   occurredOn: today,
   value: '480.00',
+  headcount: '1',
+  attendees: 'Me, hosted by the Example Logistics account manager',
   description: 'Dinner after the quarterly logistics review, for 4 people.',
   businessReason: 'Relationship meeting after contract review.',
   ...over,
@@ -124,6 +126,17 @@ describe('routing rules (done when 2)', () => {
     expect(r('hospitality', 200000)).toEqual(['line_manager'])
     expect(r('hospitality', 200001)).toEqual(['line_manager', 'top_management'])
     expect(r('gift', 300000, true, false)).toEqual(['compliance', 'top_management'])
+  })
+  it('hospitality is checked per person; the second approval stays on the total', () => {
+    const h = (valueSen: number, headcount: number) =>
+      routeFor({ type: 'hospitality', valueSen, publicOfficial: false, hasManager: true, headcount }, limits).steps
+    expect(h(100000, 5)).toEqual([]) // RM 1,000 for 5 is RM 200 each
+    expect(h(150000, 5)).toEqual([]) // exactly RM 300 each
+    expect(h(150001, 5)).toEqual(['line_manager'])
+    expect(h(250000, 10)).toEqual(['top_management']) // RM 250 each, but above RM 2,000 in all
+    expect(h(30001, 1)).toEqual(['line_manager'])
+    // Only hospitality: a gift's limit is per item, whatever headcount is passed.
+    expect(routeFor({ type: 'gift', valueSen: 10001, publicOfficial: false, hasManager: true, headcount: 5 }, limits).steps).toEqual(['line_manager'])
   })
   it('donations always go to compliance then top management, with no limit', () => {
     expect(routeFor({ type: 'donation', valueSen: 1, publicOfficial: false, hasManager: true }, limits)).toEqual({ status: 'pending', steps: ['compliance', 'top_management'], limitSen: null })
@@ -260,6 +273,32 @@ describe('submitting (done when 2 and 3). Leaves: several declarations', () => {
     expect(err.issues.map((i) => i.path).sort()).toEqual(['businessReason', 'counterparty', 'description', 'direction', 'occurredOn', 'type', 'value'])
     expect(await refusal(submitDeclaration(db, id['aisyah.rahman'], decl({ occurredOn: '2020-01-01' }), null, deps()))).toBeInstanceOf(UserError)
     expect((await owner`select count(*)::int as n from declarations`)[0].n).toBe(before)
+  })
+
+  it('hospitality: per person, with the headcount and who attended saved; the trail keeps the headcount only', async () => {
+    const r = await submitDeclaration(
+      db,
+      id['jason.wong'],
+      decl({ value: '1,000', headcount: '5', attendees: 'Jason, Tan and Lee from Example Logistics, two of our engineers' }),
+      null,
+      deps(),
+    )
+    expect(r).toMatchObject({ status: 'noted', steps: [] })
+    expect(await row(r.id)).toMatchObject({ headcount: 5, attendees: 'Jason, Tan and Lee from Example Logistics, two of our engineers' })
+    const [e] = await events(r.id)
+    expect(e.after).toMatchObject({ headcount: 5 })
+    expect(JSON.stringify(e.after)).not.toMatch(/engineers/)
+  })
+
+  it('hospitality needs a whole headcount and who attended; gifts and donations ignore them', async () => {
+    for (const bad of ['', '0', '2.5', '-1', '1001', 'five']) {
+      const err = (await refusal(submitDeclaration(db, id['jason.wong'], decl({ headcount: bad }), null, deps()))) as ValidationError
+      expect(err.issues.map((i) => i.path), bad).toEqual(['headcount'])
+    }
+    const err = (await refusal(submitDeclaration(db, id['jason.wong'], decl({ attendees: '  ' }), null, deps()))) as ValidationError
+    expect(err.issues.map((i) => i.path)).toEqual(['attendees'])
+    const g = await submitDeclaration(db, id['jason.wong'], decl({ type: 'gift', value: '50', headcount: '9', attendees: 'x' }), null, deps())
+    expect(await row(g.id)).toMatchObject({ headcount: null, attendees: null })
   })
 
   it('a deactivated person must sign in again', async () => {
@@ -465,6 +504,20 @@ describe('database guards, for the app and the owner', () => {
       tx`insert into declarations (declarant_id, type, direction, counterparty, public_official, occurred_on, value_sen, description, business_reason, status, approval_steps, line_manager_id, gift_limit_id, limit_sen_at_time, second_approval_sen_at_time, policy_version_id)
          select ${id['jason.wong']}, 'gift', 'received', 'x', false, current_date, 99999, 'x', 'x', 'pending', '{line_manager}', ${lm}, gift_limit_id, 1, 1, policy_version_id from declarations where id = ${noted}`
     expect(await attempt(client, insert(id['jason.wong']))).toBe('declarations_not_own_manager')
+  })
+
+  it('the headcount and who attended are final, and belong to hospitality only', async () => {
+    for (const conn of [client, owner]) {
+      expect(await attempt(conn, (tx) => tx`update declarations set headcount = 50 where id = ${noted}`)).toMatch(/^(42501|declarations_record_is_final)$/)
+    }
+    expect(await attempt(owner, (tx) => tx`update declarations set attendees = 'someone else' where id = ${noted}`)).toBe('declarations_record_is_final')
+    const insert = (type: string, headcount: number | null) => (tx: postgres.TransactionSql) =>
+      tx`insert into declarations (declarant_id, type, direction, counterparty, public_official, occurred_on, value_sen, headcount, attendees, description, business_reason, status, approval_steps, gift_limit_id, limit_sen_at_time, second_approval_sen_at_time, policy_version_id)
+         select ${id['jason.wong']}, ${type}::declaration_type, 'received', 'x', false, current_date, 100, ${headcount}, ${headcount === null ? null : 'x'}, 'x', 'x', 'noted', '{}', gift_limit_id, 1, 1, policy_version_id from declarations where id = ${noted}`
+    expect(await attempt(client, insert('gift', 2))).toBe('declarations_headcount_by_type')
+    expect(await attempt(client, insert('hospitality', null))).toBe('declarations_headcount_by_type')
+    expect(await attempt(client, insert('hospitality', 0))).toBe('declarations_headcount_by_type')
+    expect(await attempt(client, insert('hospitality', 3))).toBe('OK')
   })
 
   it('limits and attachments are append-only', async () => {

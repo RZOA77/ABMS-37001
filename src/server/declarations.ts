@@ -163,6 +163,9 @@ export async function getDeclarationForm(database: Db, viewerId: unknown): Promi
 
 const text = (max: number, empty: string) => z.string().trim().min(1, empty).max(max, `At most ${max.toLocaleString('en-GB')} characters.`)
 
+/** Most people one hospitality declaration may cover. */
+export const MAX_HEADCOUNT = 1000
+
 export const declarationInput = z.object({
   type: z.enum(DECLARATION_TYPES),
   direction: z.enum(DIRECTIONS),
@@ -177,8 +180,22 @@ export const declarationInput = z.object({
     }
     return sen
   }),
+  // Hospitality only; ignored for gifts and donations (below).
+  headcount: z.union([z.string(), z.number()]).optional(),
+  attendees: z.string().optional(),
   description: text(2000, 'Describe what was given or received.'),
   businessReason: text(1000, 'Give the business reason.'),
+}).transform((d, ctx) => {
+  if (d.type !== 'hospitality') return { ...d, headcount: null, attendees: null }
+  const raw = typeof d.headcount === 'number' ? String(d.headcount) : (d.headcount ?? '').trim()
+  const headcount = /^\d{1,4}$/.test(raw) ? Number(raw) : NaN
+  if (!(headcount >= 1 && headcount <= MAX_HEADCOUNT)) {
+    ctx.addIssue({ code: 'custom', path: ['headcount'], message: `Enter how many people, from 1 to ${MAX_HEADCOUNT.toLocaleString('en-GB')}, including you.` })
+  }
+  const attendees = (d.attendees ?? '').trim()
+  if (!attendees) ctx.addIssue({ code: 'custom', path: ['attendees'], message: 'Say who attended: names, or the companies and how many from each.' })
+  else if (attendees.length > 1000) ctx.addIssue({ code: 'custom', path: ['attendees'], message: 'At most 1,000 characters.' })
+  return { ...d, headcount, attendees }
 })
 
 export type Receipt = { bytes: Uint8Array; contentType: ReceiptType }
@@ -244,7 +261,10 @@ export async function submitDeclaration(
         409,
       )
     }
-    const route = routeFor({ type: data.type, valueSen: data.value, publicOfficial: data.publicOfficial, hasManager }, limits)
+    const route = routeFor(
+      { type: data.type, valueSen: data.value, publicOfficial: data.publicOfficial, hasManager, headcount: data.headcount },
+      limits,
+    )
     const lineManagerId = route.steps.includes('line_manager') ? me.managerId : null
 
     const [row] = await tx
@@ -257,6 +277,8 @@ export async function submitDeclaration(
         publicOfficial: data.publicOfficial,
         occurredOn: data.occurredOn,
         valueSen: data.value,
+        headcount: data.headcount,
+        attendees: data.attendees,
         description: data.description,
         businessReason: data.businessReason,
         status: route.status,
@@ -268,7 +290,8 @@ export async function submitDeclaration(
         policyVersionId: policy.id,
       })
       .returning({ id: declarations.id, number: declarations.number })
-    // The trail keeps the facts that decide the route; description and reason stay in the record only.
+    // The trail keeps the facts that decide the route; description, reason and who attended stay
+    // in the record only.
     record({
       entityType: 'declaration',
       entityId: row.id,
@@ -278,6 +301,7 @@ export async function submitDeclaration(
         type: data.type,
         direction: data.direction,
         valueSen: data.value,
+        headcount: data.headcount,
         publicOfficial: data.publicOfficial,
         occurredOn: data.occurredOn,
         status: route.status,
@@ -339,6 +363,8 @@ export async function submitFromRequest(database: Db, viewerId: unknown, request
     publicOfficial: field('publicOfficial') === 'on',
     occurredOn: field('occurredOn'),
     value: field('value'),
+    headcount: field('headcount'),
+    attendees: field('attendees'),
     description: field('description'),
     businessReason: field('businessReason'),
   }
