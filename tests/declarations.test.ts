@@ -142,7 +142,7 @@ describe('money', () => {
   })
 
   it('accepts commas only as thousands separators (review finding 4)', () => {
-    for (const bad of ['12,50', '1,2,3', '1 2 3', '1,00', ',100', '100,', '1,0000', '1,234,5']) expect(parseRinggit(bad), bad).toBeNull()
+    for (const bad of ['12,50', '1,2,3', '1 2 3', '1,00', ',100', '100,', '1,0000', '1,234,5', '0,500', '00,100', '012,345']) expect(parseRinggit(bad), bad).toBeNull()
     expect(formatRinggit(123450)).toBe('RM 1,234.50')
   })
 })

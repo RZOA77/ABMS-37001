@@ -10,7 +10,7 @@ export const MAX_SEN = 1_000_000_000
  */
 export function parseRinggit(input: string): number | null {
   const trimmed = input.trim().replace(/^RM\s*/i, '')
-  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(trimmed)) return null
+  if (!/^([1-9]\d{0,2}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(trimmed)) return null
   const clean = trimmed.replace(/,/g, '')
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(clean)) return null
   const [whole, frac = ''] = clean.split('.')

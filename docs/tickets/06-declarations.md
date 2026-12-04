@@ -1,6 +1,6 @@
 # Ticket 06 · Submit a declaration with limit rules
 
-**Status:** built on branch `feature/06-declarations` (based on `feature/05-policies`). Review: see below.
+**Status:** done on branch `feature/06-declarations` (based on `feature/05-policies`). Review passed (PASS WITH NOTES).
 
 ## Why
 Declaring gifts, hospitality and donations is the core everyday task for staff (brief story 2), and the
@@ -75,3 +75,28 @@ register must show what limit and policy applied when each was made (ARCHITECTUR
 - **Ticket 07:** when a pending approval moves (deactivation), email the new approver.
 - **Ticket 12 (home pages):** "Awaiting your approval" from `approval_steps` and `line_manager_id`.
 - **Deploy:** the receipts bucket, as for policy PDFs (ticket 05).
+
+## Review (different-model review, ARCHITECTURE §10)
+Sonnet reviewer (`ticket-reviewer` instructions).
+
+**Round 1** (`65eb144`): CHANGES NEEDED. 0 blocker, 2 should-fix, 1 carry-forward, 5 nits.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | A manager without the `line_manager` role (e.g. Lim Wei Ming) couldn't read the declaration or receipt routed to them | should-fix | **Fixed.** Whoever `line_manager_id` names can read it, whatever their roles; team view still needs the role. Tested. |
+| 2 | Deactivating a manager failed (whole transaction rolled back) when the next manager up was the declarant of a pending one | should-fix | **Fixed.** That declaration goes to compliance instead; the rest move up. Tested with the reviewer's scenario. |
+| 3 | Self-approval when the declarant holds the approving role; manager without the role deciding | carry-forward | **Carried forward to ticket 07**, with the tests to add. |
+| 4 | `parseRinggit` accepted misplaced commas (`12,50` → RM 1,250) | nit | **Fixed.** Commas only as thousands separators. Tested. |
+| 5 | No rate limit on declarations without a receipt | nit | **Fixed.** 20 per person per hour. Tested. Rejected submissions still count: **answered** (Notes). |
+| 6 | The routing grant let the app rewrite any pending route | nit | **Fixed.** Migration 0012: a route moves only as a deactivation moves it, for the owner too. Tested. Ticket 07 replaces the function. |
+| 7 | Email link points at a page that doesn't exist until ticket 07 | nit | **Carried forward to ticket 07** (noted there). |
+| 8 | Hospitality limit is per person, but the form has no headcount | nit | **Answered.** Checking the total errs on the safe side; asked the user whether to add a headcount (Notes). |
+
+**Round 2** (`014453d`): **PASS WITH NOTES.** All eight confirmed; one new nit.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 9 | `parseRinggit` accepted a leading zero before a comma group (`0,500` → RM 500) | nit | **Fixed** after round 2 (first group must start 1–9). Tested; not re-reviewed, as the verdict was already a pass. |
+
+**Result:** 2 rounds, final verdict **PASS WITH NOTES**. Findings: 0 blocker, 2 should-fix (fixed), 1 carry-forward
+(ticket 07), 6 nits (4 fixed, 1 carried forward to 07, 1 answered and asked of the user).
