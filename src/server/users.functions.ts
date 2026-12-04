@@ -13,7 +13,7 @@ import { auth } from './auth'
 import { acceptInviteAndSignIn } from './invite-sign-in'
 import { db } from './db/client'
 import { authEnv } from './env'
-import { NotFoundError, toErrorResponse, TwoFactorSetupRequiredError, UnauthenticatedError, UserError, type ErrorBody } from './errors'
+import { NotFoundError, toErrorResponse, UnauthenticatedError, UserError, type ErrorBody } from './errors'
 import { mailerFor } from './mail'
 import { clientIp } from './rate-limit'
 import * as people from './users'
@@ -28,7 +28,6 @@ async function load<T>(work: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof NotFoundError) throw notFound()
     if (err instanceof UnauthenticatedError) throw redirect({ to: '/sign-in' })
-    if (err instanceof TwoFactorSetupRequiredError) throw redirect({ to: '/two-step-setup' })
     const { body } = toErrorResponse(err, 'users')
     throw new Error(body.error)
   }
@@ -76,7 +75,8 @@ export const getUserFormOptionsFn = createServerFn({ method: 'GET' }).handler(()
 export const getMyProfileFn = createServerFn({ method: 'GET' }).handler(() =>
   load(async () => {
     const viewer = await requireViewer()
-    return people.getUserProfile(db(), viewer, viewer.id)
+    // Ticket 05: My profile's two-step card shows On/Off.
+    return { ...(await people.getUserProfile(db(), viewer, viewer.id)), twoFactorEnabled: viewer.twoFactorEnabled }
   }),
 )
 

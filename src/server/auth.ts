@@ -300,8 +300,6 @@ export function createAuth({ database, secret, baseURL, mailer }: AuthOptions) {
             await recordUserEvent(database, session.userId, session.userId, 'sign_in', {
               method: codeStep ? `password+${codeStep}` : 'password',
               remember_me: remember,
-              // Signed in with only a password: this session may only set two-step sign-in up.
-              ...(person.twoFactorEnabled ? {} : { two_factor: 'setup_required' }),
             })
             return { data: { ...session, expiresAt, expiresCap, ipAddress: '', userAgent: '' } }
           },

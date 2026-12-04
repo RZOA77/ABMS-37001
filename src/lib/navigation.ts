@@ -6,9 +6,6 @@
 // unless it is added here (review finding 7).
 const PUBLIC_PREFIXES = ['/sign-in', '/reset-password', '/speak-up', '/invite', '/api/health', '/api/auth/']
 
-/** Ticket 05: where someone signed in without two-step sign-in is sent, and may only go. */
-export const SETUP_PATH = '/two-step-setup'
-
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`))
 }

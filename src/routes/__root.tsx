@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { HeadContent, Scripts, createRootRoute, redirect } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { isPublicPath, SETUP_PATH } from '../lib/navigation'
+import { isPublicPath } from '../lib/navigation'
 import { getViewer } from '../server/viewer.functions'
 import appCss from '../styles.css?url'
 
@@ -12,11 +12,6 @@ export const Route = createRootRoute({
     const viewer = await getViewer()
     if (!viewer && !isPublicPath(location.pathname)) {
       throw redirect({ to: '/sign-in', search: { redirect: location.href } })
-    }
-    // Ticket 05: signed in without two-step sign-in set up. Everyone must have it, so this
-    // session can only open the setup page (its server functions refuse everything else too).
-    if (viewer?.setupRequired && location.pathname !== SETUP_PATH && !isPublicPath(location.pathname)) {
-      throw redirect({ to: SETUP_PATH })
     }
     return { viewer }
   },

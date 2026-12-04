@@ -10,12 +10,13 @@
 //     (same encryption, same JSON list), so it can read them at sign-in.
 //
 // Rules:
-//   - Everyone must have two-step sign-in on (decision 1). Until they do, requireViewer()
-//     refuses them and only the setup functions here accept them.
+//   - Two-step sign-in is optional (decision 1, changed 4 Dec 2026): anyone can turn it on, move
+//     it to a new phone, or turn it off, from My profile. Each needs the password; moving and
+//     turning off also need a current code.
 //   - A new secret only takes effect once a code from it is checked; until then the old one
 //     (if any) keeps working.
 //   - A code is accepted once: `last_used_step` only moves forward (and a trigger holds it).
-//   - Nobody can turn their own two-step off. An admin can reset someone else's.
+//   - An admin can reset someone else's (lost phone), never their own.
 //   - Audit events never hold a secret, a code, a URI or a backup code.
 import '@tanstack/react-start/server-only'
 import { createOTP } from '@better-auth/utils/otp'
@@ -138,14 +139,33 @@ async function storePending(tx: Tx, key: TwoFactorKey, userId: string, secret: s
     .onConflictDoUpdate({ target: authTwoFactors.userId, set: { pendingSecret, pendingExpiresAt } })
 }
 
+/** The person's password is right. Their own, from auth_accounts; scrypt, as Better Auth hashes it. */
+async function passwordIsRight(database: Db, userId: string, password: string) {
+  const [account] = await database
+    .select({ hash: authAccounts.password })
+    .from(authAccounts)
+    .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, 'credential')))
+  return Boolean(account?.hash) && (await verifyPassword({ hash: account!.hash!, password }))
+}
+
+const setupInput = z.object({ password: z.string().min(1).max(128) })
+const WRONG_PASSWORD = 'Your password is not right.'
+
 /**
- * First setup: for someone signed in whose two-step sign-in is off (new, seeded, or reset by
- * an admin). They proved their password a moment ago to get this session, so nothing more is
- * asked. Starting again replaces the secret waiting to be checked.
+ * Turning two-step sign-in on (My profile). Needs the password, so a session left open on a
+ * shared computer can't put someone else's phone on the account and lock its owner out.
+ * Starting again replaces the secret waiting to be checked.
  */
-export async function startSetup(database: Db, viewer: CurrentUser, deps: TwoFactorDeps): Promise<NewSecret> {
+export async function startSetup(database: Db, viewer: CurrentUser, input: unknown, deps: TwoFactorDeps): Promise<NewSecret> {
   const me = await requireUser(database, viewer)
+  const { password } = parseInput(setupInput, input)
   await limitStart(database, deps, me.id)
+  if (!(await passwordIsRight(database, me.id, password))) {
+    await audited(database, me.id, async (_tx, record) => {
+      record({ entityType: 'user', entityId: me.id, action: 'two_factor_setup_failed', after: { reason: 'password' } })
+    })
+    throw new UserError(WRONG_PASSWORD)
+  }
   return audited(database, me.id, async (tx, record) => {
     const person = await lockPerson(tx, me.id)
     if (person.twoFactorEnabled) throw new UserError('Two-step sign-in is already on. To use a new phone, go to My profile.', 409)
@@ -168,11 +188,7 @@ export async function startChange(database: Db, viewer: CurrentUser, input: unkn
   const { password, code: rawCode } = parseInput(changeInput, input)
   await limitCode(database, deps, me.id)
   const code = normaliseCode(rawCode)
-  const [account] = await database
-    .select({ hash: authAccounts.password })
-    .from(authAccounts)
-    .where(and(eq(authAccounts.userId, me.id), eq(authAccounts.providerId, 'credential')))
-  const passwordOk = Boolean(account?.hash) && (await verifyPassword({ hash: account!.hash!, password }))
+  const passwordOk = await passwordIsRight(database, me.id, password)
   // Checked on its own, before the transaction: the code is used up even when the password was
   // wrong, so it can't be tried again either way.
   const check = code ? await consumeCode(database, deps.key, me.id, code) : null
@@ -265,6 +281,70 @@ export async function finishSetup(
   })
 }
 
+/** Two-step off, authenticator and backup codes cleared. Off first: the database refuses the other order. */
+async function clearTwoFactor(tx: Tx, userId: string, wasOn: boolean) {
+  if (wasOn) await tx.update(users).set({ twoFactorEnabled: false }).where(eq(users.id, userId))
+  await tx
+    .update(authTwoFactors)
+    .set({
+      secret: null,
+      backupCodes: null,
+      verified: false,
+      lastUsedStep: null,
+      failedVerificationCount: 0,
+      lockedUntil: null,
+      pendingSecret: null,
+      pendingExpiresAt: null,
+    })
+    .where(eq(authTwoFactors.userId, userId))
+}
+
+const turnOffInput = z.object({ password: z.string().min(1).max(128), code: z.string() })
+
+/**
+ * Turning two-step sign-in off (My profile; decision 1 changed). Needs the password and a
+ * current code, like moving to a new phone. Ends the person's other sessions: one opened with
+ * both factors elsewhere shouldn't outlive the protection it was opened under.
+ */
+export async function turnOffTwoFactor(
+  database: Db,
+  viewer: CurrentUser,
+  sessionId: string,
+  input: unknown,
+  deps: TwoFactorDeps,
+) {
+  const me = await requireUser(database, viewer)
+  const { password, code: rawCode } = parseInput(turnOffInput, input)
+  await limitCode(database, deps, me.id)
+  const code = normaliseCode(rawCode)
+  const passwordOk = await passwordIsRight(database, me.id, password)
+  // As in startChange: the code is used up whether or not the password was right.
+  const check = code ? await consumeCode(database, deps.key, me.id, code) : null
+  if (!passwordOk || !check?.ok) {
+    await audited(database, me.id, async (_tx, record) => {
+      record({ entityType: 'user', entityId: me.id, action: 'two_factor_off_failed', after: { reason: 'password_or_code' } })
+    })
+    throw new UserError(PROOF_FAILED)
+  }
+  return audited(database, me.id, async (tx, record) => {
+    const person = await lockPerson(tx, me.id)
+    if (!person.twoFactorEnabled) throw new UserError('Two-step sign-in is already off.', 409)
+    await clearTwoFactor(tx, me.id, true)
+    const ended = await tx
+      .delete(authSessions)
+      .where(and(eq(authSessions.userId, me.id), ne(authSessions.id, sessionId)))
+      .returning({ id: authSessions.id })
+    record({
+      entityType: 'user',
+      entityId: me.id,
+      action: 'two_factor_disabled',
+      before: { two_factor: 'on' },
+      after: { two_factor: 'off', by: 'self', other_sessions_ended: ended.length },
+    })
+    return { ok: true as const }
+  })
+}
+
 // ---------------------------------------------------------------------------------------
 // Admin reset
 
@@ -272,7 +352,7 @@ const resetInput = z.object({ userId: z.guid() })
 
 /**
  * For a lost phone (decision 2). Turns two-step off and clears the secret and backup codes; the
- * person sets it up again the next time they sign in with their password. Ends their sessions,
+ * person signs in with their password and can turn it on again in My profile. Ends their sessions,
  * so nobody stays signed in on the lost phone. Admin only, and never on yourself: an admin who
  * lost their phone uses a backup code, or asks another admin.
  */
@@ -298,23 +378,7 @@ export async function resetTwoFactor(database: Db, actorId: unknown, input: unkn
       .where(eq(authTwoFactors.userId, target))
       .for('update')
     if (!person.twoFactorEnabled && !row?.pending) throw new UserError('Two-step sign-in is already off for this person.', 409)
-    // Off first: the database refuses clearing an authenticator that is still in use.
-    if (person.twoFactorEnabled) await tx.update(users).set({ twoFactorEnabled: false }).where(eq(users.id, target))
-    if (row) {
-      await tx
-        .update(authTwoFactors)
-        .set({
-          secret: null,
-          backupCodes: null,
-          verified: false,
-          lastUsedStep: null,
-          failedVerificationCount: 0,
-          lockedUntil: null,
-          pendingSecret: null,
-          pendingExpiresAt: null,
-        })
-        .where(eq(authTwoFactors.id, row.id))
-    }
+    if (row) await clearTwoFactor(tx, target, person.twoFactorEnabled)
     const ended = await tx.delete(authSessions).where(eq(authSessions.userId, target)).returning({ id: authSessions.id })
     record({
       entityType: 'user',

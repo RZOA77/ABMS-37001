@@ -115,8 +115,7 @@ describe('sign in', () => {
     expect(days).toBeLessThanOrEqual(14)
     const [event] = await events(me!.id, 'sign_in')
     expect(event.actor_id).toBe(me!.id)
-    // Ticket 05: Daniel has no authenticator yet, so this session may only set one up.
-    expect(event.after).toEqual({ method: 'password', remember_me: true, two_factor: 'setup_required' })
+    expect(event.after).toEqual({ method: 'password', remember_me: true })
   })
 
   it('keeps the session token out of response bodies: it lives only in the HttpOnly cookie', async () => {

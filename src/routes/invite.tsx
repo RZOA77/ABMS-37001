@@ -1,8 +1,10 @@
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Brand } from '../components/ui'
 import { formatDate } from '../lib/roles'
+import { homeFor } from '../lib/navigation'
 import { acceptInviteFn, getInviteFn } from '../server/users.functions'
+import { getViewer } from '../server/viewer.functions'
 
 // Signed out: someone accepting an invite has no account yet. Opened from the invite email.
 export const Route = createFileRoute('/invite')({
@@ -40,6 +42,7 @@ function AcceptInvite() {
 
 function SetPassword({ token, invite }: { token: string; invite: { email: string; inviter: string; expiresAt: Date | string } }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
@@ -58,16 +61,20 @@ function SetPassword({ token, invite }: { token: string; invite: { email: string
       setError('issues' in result && result.issues?.length ? result.issues.map((i) => i.message).join(' ') : result.error)
       return
     }
-    // Ticket 05: straight on to setting up the authenticator (Step 2 of 2), signed in already.
-    // If signing in was refused (rate limit), the account is made: sign in, then the same setup.
-    if (result.signedIn) await navigate({ to: '/two-step-setup', search: { from: 'invite' }, replace: true })
-    else await navigate({ to: '/sign-in', search: { account: 'ready' }, replace: true })
+    // Ticket 05: signed straight in, to their home. Two-step sign-in is optional (My profile).
+    // If signing in was refused (rate limit), the account is made: they sign in by hand.
+    if (result.signedIn) {
+      const viewer = await getViewer()
+      await router.invalidate()
+      await navigate({ href: homeFor(viewer?.roles ?? []), replace: true })
+    } else {
+      await navigate({ to: '/sign-in', search: { account: 'ready' }, replace: true })
+    }
   }
 
   return (
     <form className="card narrow stack" style={{ padding: 32, gap: 18 }} onSubmit={onSubmit}>
       <div>
-        <div className="hint" style={{ fontWeight: 600, marginBottom: 6 }}>Step 1 of 2</div>
         <h1 className="title">Set up your account</h1>
         <p className="sub">{invite.inviter} invited you to ABMS.</p>
       </div>
@@ -76,7 +83,7 @@ function SetPassword({ token, invite }: { token: string; invite: { email: string
       <label className="f">Password <span className="hint">At least 12 characters.</span><input className="i" type="password" autoComplete="new-password" maxLength={128} value={pw} onChange={(e) => setPw(e.target.value)} /></label>
       <label className="f">Type it again<input className="i" type="password" autoComplete="new-password" maxLength={128} value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
       <p className="hint" style={{ margin: 0 }} aria-live="polite">{!pw ? '' : !long ? 'Too short.' : pw2 && !match ? "The passwords don't match." : match ? 'Looks good.' : ''}</p>
-      <button className="btn" type="submit" disabled={!long || !match || busy}>{busy ? 'Creating…' : 'Continue'}</button>
+      <button className="btn" type="submit" disabled={!long || !match || busy}>{busy ? 'Creating…' : 'Create account'}</button>
       <p className="hint" style={{ margin: 0 }}>This link works once and expires on {formatDate(invite.expiresAt)}. If it has expired, ask your administrator to send a new one.</p>
     </form>
   )

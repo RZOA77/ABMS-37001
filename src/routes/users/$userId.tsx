@@ -64,7 +64,7 @@ function UserDetail() {
             <h2 className="h2" style={{ fontSize: 15 }}>Account</h2>
             <div><span className="m">Status:</span> {STATUS[u.status].label}</div>
             <div><span className="m">Last sign-in:</span> {formatDateTime(u.lastSignInAt) ?? 'Never'}</div>
-            <div><span className="m">Two-step sign-in:</span> {u.twoFactorEnabled ? 'On' : 'Off (set up at next sign-in)'}</div>
+            <div><span className="m">Two-step sign-in:</span> {u.twoFactorEnabled ? 'On' : 'Off'}</div>
             {u.status === 'invited' ? (
               <div><span className="m">Invite:</span> {u.openInviteExpiresAt ? `link expires ${formatDate(u.openInviteExpiresAt)}` : 'link expired or cancelled'}</div>
             ) : null}
@@ -72,7 +72,7 @@ function UserDetail() {
               <button className="btn2" type="button" disabled={busy} onClick={() => run(() => sendResetLinkFn({ data: { userId: u.id } }), `Password reset link sent to ${u.email}.`)}>Send password reset link</button>
             ) : null}
             {u.canManage && u.twoFactorEnabled && !u.isSelf ? (
-              <ResetTwoStep first={first} busy={busy} onConfirm={() => run(() => resetTwoFactorFn({ data: { userId: u.id } }), `Two-step sign-in is reset. ${first} is signed out everywhere and sets it up again at their next sign-in.`)} />
+              <ResetTwoStep first={first} busy={busy} onConfirm={() => run(() => resetTwoFactorFn({ data: { userId: u.id } }), `Two-step sign-in is reset. ${first} is signed out everywhere and can sign in with their password.`)} />
             ) : null}
             {u.canManage && u.status === 'invited' ? (
               <button className="btn2" type="button" disabled={busy} onClick={() => run(() => resendInviteFn({ data: { userId: u.id } }), `A new invite was sent to ${u.email}. The older link no longer works.`)}>Resend invite</button>
@@ -106,8 +106,8 @@ function ResetTwoStep({ first, busy, onConfirm }: { first: string; busy: boolean
   return (
     <div className="callout amber" style={{ flexDirection: 'column', gap: 10 }}>
       <span>
-        For a lost phone. {first} is signed out everywhere, and sets up an authenticator again the next time they sign in
-        with their password. Check it is really them asking first.
+        For a lost phone. {first} is signed out everywhere and can sign in with their password alone, then turn two-step
+        sign-in on again in My profile. Check it is really them asking first.
       </span>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button className="btnr" type="button" disabled={busy} onClick={() => { setAsking(false); onConfirm() }}>Reset for {first}</button>

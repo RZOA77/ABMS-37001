@@ -8,7 +8,7 @@ import postgres from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../scripts/db-migrate'
 import { seed } from '../scripts/db-seed'
-import { loadCurrentUser, requireTwoFactorOn, type CurrentUser } from '../src/server/access'
+import { loadCurrentUser, type CurrentUser } from '../src/server/access'
 import {
   ALLOWED_AUTH_ENDPOINTS,
   createAuth,
@@ -21,13 +21,14 @@ import {
 } from '../src/server/auth'
 import type { Db } from '../src/server/db/client'
 import * as schema from '../src/server/db/schema'
-import { NotFoundError, TwoFactorSetupRequiredError, UnauthenticatedError, UserError } from '../src/server/errors'
+import { NotFoundError, UnauthenticatedError, UserError } from '../src/server/errors'
 import { memoryMailer } from '../src/server/mail'
 import { signedInFromHeaders } from '../src/server/session'
 import { WRONG_CODE, type TwoFactorKey } from '../src/server/totp'
 import {
   finishSetup,
   resetTwoFactor,
+  turnOffTwoFactor,
   SETUP_EXPIRED,
   startChange,
   startSetup,
@@ -148,7 +149,7 @@ async function signInWithoutCode(email: string) {
 /** Set up two-step sign-in for `email` from scratch, as the setup page does. Returns the secret. */
 async function enrol(email: string) {
   const { user, sessionId, cookie } = await signInWithoutCode(email)
-  const shown = await startSetup(database, user, deps())
+  const shown = await startSetup(database, user, { password: PASSWORD }, deps())
   const secret = secretFrom(shown.manualKey)
   const result = await finishSetup(database, user, sessionId, { code: await codeFor(secret) }, deps())
   return { secret, backupCodes: result.backupCodes, cookie }
@@ -163,16 +164,25 @@ async function refusal(p: Promise<unknown>) {
   throw new Error('expected a refusal')
 }
 
-describe('people without two-step sign-in (decision 1: required for everyone)', () => {
-  it('can sign in with a password, but only to set it up: every other server function is refused', async () => {
+describe('turning two-step sign-in on (decision 1, changed: optional for everyone)', () => {
+  it('without it, a password alone signs in, with no code step', async () => {
     const { user } = await signInWithoutCode(d('nurul.huda'))
     expect(user.twoFactorEnabled).toBe(false)
-    expect(() => requireTwoFactorOn(user)).toThrow(TwoFactorSetupRequiredError)
+  })
+
+  it('needs the password: a wrong one is refused and audited, and nothing is stored', async () => {
+    const { user } = await signInWithoutCode(d('nurul.huda'))
+    const err = (await refusal(startSetup(database, user, { password: 'not my password' }, deps()))) as UserError
+    expect(err).toBeInstanceOf(UserError)
+    expect(err.message).toBe('Your password is not right.')
+    expect(await owner`select id from auth_two_factors where user_id = ${user.id}`).toHaveLength(0)
+    const [failed] = await eventsOf(user.id, 'two_factor_setup_failed')
+    expect(failed.after).toEqual({ reason: 'password' })
   })
 
   it('setup: shows a QR code and key; two-step stays off until a right first code; nothing secret in the audit', async () => {
     const { user, sessionId } = await signInWithoutCode(d('ravi.chandran'))
-    const shown = await startSetup(database, user, deps())
+    const shown = await startSetup(database, user, { password: PASSWORD }, deps())
     expect(shown.qrDataUrl).toMatch(/^data:image\/svg\+xml;base64,/)
     expect(shown.manualKey).toMatch(/^[A-Z2-7]+$/)
     const secret = secretFrom(shown.manualKey)
@@ -203,7 +213,7 @@ describe('people without two-step sign-in (decision 1: required for everyone)', 
   it('setup ends the person\'s other sessions, which were opened with only a password', async () => {
     const other = await signInWithoutCode(d('hafiz.ismail'))
     const { user, sessionId } = await signInWithoutCode(d('hafiz.ismail'))
-    const secret = secretFrom((await startSetup(database, user, deps())).manualKey)
+    const secret = secretFrom((await startSetup(database, user, { password: PASSWORD }, deps())).manualKey)
     await finishSetup(database, user, sessionId, { code: await codeFor(secret) }, deps())
     expect(await signedIn(other.cookie)).toBeNull()
     const left = await sessionsOf(d('hafiz.ismail'))
@@ -212,7 +222,7 @@ describe('people without two-step sign-in (decision 1: required for everyone)', 
 
   it('a setup left too long must start again', async () => {
     const { user, sessionId } = await signInWithoutCode(d('meiling.ong'))
-    const secret = secretFrom((await startSetup(database, user, deps())).manualKey)
+    const secret = secretFrom((await startSetup(database, user, { password: PASSWORD }, deps())).manualKey)
     await owner`update auth_two_factors set pending_expires_at = now() - interval '1 second' where user_id = ${user.id}`
     const err = (await refusal(finishSetup(database, user, sessionId, { code: await codeFor(secret) }, deps()))) as Error
     expect(err.message).toBe(SETUP_EXPIRED)
@@ -221,7 +231,7 @@ describe('people without two-step sign-in (decision 1: required for everyone)', 
   it('setting up again when it is already on is refused (move to a new phone from My profile instead)', async () => {
     await enrol(d('weiming.lim'))
     const user = (await loadCurrentUser(database, await idOf(d('weiming.lim'))))!
-    expect(await refusal(startSetup(database, user, deps()))).toBeInstanceOf(UserError)
+    expect(await refusal(startSetup(database, user, { password: PASSWORD }, deps()))).toBeInstanceOf(UserError)
   })
 })
 
@@ -420,7 +430,7 @@ describe('sign-in with two-step on (done when 1, 2, 3, 7)', () => {
   })
 })
 
-describe('accepting an invite goes straight on to setup (done when 4; review finding 1)', () => {
+describe('accepting an invite signs the person straight in (done when 4; review finding 1)', () => {
   const dept = () => owner`select id from departments where name = 'Finance'`.then((r) => r[0].id as string)
   async function invite(email: string) {
     mail.sent.length = 0
@@ -430,7 +440,7 @@ describe('accepting an invite goes straight on to setup (done when 4; review fin
   }
   const headers = (ip: string) => new Headers({ origin: BASE, 'x-real-ip': ip })
 
-  it('signs the person in: the session cookie comes back, and that session may only set up two-step', async () => {
+  it('signs the person in: the session cookie comes back, with no code step (two-step is optional)', async () => {
     const token = await invite(d('new.invitee'))
     const result = await acceptInviteAndSignIn(database, auth, { token, password: PASSWORD }, { secret: SECRET, ip: '10.7.0.1' }, headers('10.7.0.1'))
     expect(result).toMatchObject({ email: d('new.invitee'), signedIn: true })
@@ -439,11 +449,10 @@ describe('accepting an invite goes straight on to setup (done when 4; review fin
     const found = await signedIn(cookie)
     expect(found?.user.email).toBe(d('new.invitee'))
     expect(found!.user.twoFactorEnabled).toBe(false)
-    expect(() => requireTwoFactorOn(found!.user)).toThrow(TwoFactorSetupRequiredError)
     const signIns = await eventsOf(found!.user.id, 'sign_in')
-    expect(signIns.at(-1)!.after).toEqual({ method: 'password', remember_me: false, two_factor: 'setup_required' })
-    // And it carries on into setup.
-    const secret = secretFrom((await startSetup(database, found!.user, deps())).manualKey)
+    expect(signIns.at(-1)!.after).toEqual({ method: 'password', remember_me: false })
+    // They can turn two-step on from there.
+    const secret = secretFrom((await startSetup(database, found!.user, { password: PASSWORD }, deps())).manualKey)
     await finishSetup(database, found!.user, found!.sessionId, { code: await codeFor(secret) }, deps())
     expect((await loadCurrentUser(database, found!.user.id))!.twoFactorEnabled).toBe(true)
   })
@@ -531,6 +540,59 @@ describe('moving to a new phone (decision 4)', () => {
   })
 })
 
+describe('turning two-step sign-in off (decision 1, changed)', () => {
+  it('needs the password and a current code; a wrong one is refused, audited, and changes nothing', async () => {
+    const { secret } = await enrol(d('aisyah.rahman'))
+    const id = await idOf(d('aisyah.rahman'))
+    nextStep()
+    const { cookie } = await passwordStep(d('aisyah.rahman'))
+    const signIn = await post('/two-factor/verify-totp', { code: await codeFor(secret) }, { cookie })
+    const here = (await signedIn(cookiesAfter(signIn, cookie)))!
+    nextStep()
+    const wasted = await codeFor(secret)
+    const err = (await refusal(turnOffTwoFactor(database, here.user, here.sessionId, { password: 'not my password', code: wasted }, deps()))) as UserError
+    expect(err).toBeInstanceOf(UserError)
+    expect((await eventsOf(id, 'two_factor_off_failed')).length).toBe(1)
+    // That code is used up, so the right password with it is refused too.
+    expect(await refusal(turnOffTwoFactor(database, here.user, here.sessionId, { password: PASSWORD, code: wasted }, deps()))).toBeInstanceOf(UserError)
+    expect(await refusal(turnOffTwoFactor(database, here.user, here.sessionId, { password: PASSWORD, code: '000000' }, deps()))).toBeInstanceOf(UserError)
+    expect((await loadCurrentUser(database, id))!.twoFactorEnabled).toBe(true)
+  })
+
+  it('turns it off: authenticator and backup codes cleared, other sessions ended, this one kept, audited', async () => {
+    const { secret } = await enrol(d('meiling.ong'))
+    const id = await idOf(d('meiling.ong'))
+    nextStep()
+    const other = await passwordStep(d('meiling.ong'))
+    const otherIn = await post('/two-factor/verify-totp', { code: await codeFor(secret) }, { cookie: other.cookie })
+    const otherCookie = cookiesAfter(otherIn, other.cookie)
+    nextStep()
+    const mine = await passwordStep(d('meiling.ong'))
+    const mineIn = await post('/two-factor/verify-totp', { code: await codeFor(secret) }, { cookie: mine.cookie })
+    const here = (await signedIn(cookiesAfter(mineIn, mine.cookie)))!
+    nextStep()
+    await turnOffTwoFactor(database, here.user, here.sessionId, { password: PASSWORD, code: ` ${await codeFor(secret)} ` }, deps())
+    expect((await loadCurrentUser(database, id))!.twoFactorEnabled).toBe(false)
+    const [row] = await owner`select secret, backup_codes, verified, pending_secret from auth_two_factors where user_id = ${id}`
+    expect(row).toEqual({ secret: null, backup_codes: null, verified: false, pending_secret: null })
+    expect(await signedIn(otherCookie)).toBeNull()
+    expect((await sessionsOf(d('meiling.ong'))).map((s) => s.id)).toEqual([here.sessionId])
+    const [event] = await eventsOf(id, 'two_factor_disabled')
+    expect(event.actor_id).toBe(id)
+    // The setup session from enrol() and the other sign-in.
+    expect(event.after).toEqual({ two_factor: 'off', by: 'self', other_sessions_ended: 2 })
+    // Next sign-in: the password alone, no code step.
+    const again = await passwordStep(d('meiling.ong'))
+    expect(await again.res.json()).not.toHaveProperty('twoFactorRedirect')
+    expect(await signedIn(again.cookie)).not.toBeNull()
+    // And it can be turned on again.
+    const secret2 = secretFrom((await startSetup(database, here.user, { password: PASSWORD }, deps())).manualKey)
+    nextStep()
+    await finishSetup(database, (await loadCurrentUser(database, id))!, here.sessionId, { code: await codeFor(secret2) }, deps())
+    expect((await loadCurrentUser(database, id))!.twoFactorEnabled).toBe(true)
+  })
+})
+
 describe('admin reset (decision 2; done when 6)', () => {
   let siti: CurrentUser
   beforeAll(async () => {
@@ -558,9 +620,9 @@ describe('admin reset (decision 2; done when 6)', () => {
     const [event] = await eventsOf(daniel, 'two_factor_reset')
     expect(event.actor_id).toBe(siti.id)
     expect(event.after).toMatchObject({ two_factor: 'off', by: 'admin' })
-    // The next sign-in is password only, and leads to setup again.
+    // The next sign-in is password only, with no code step; they can turn it on again.
     const { user } = await signInWithoutCode(d('daniel.tan'))
-    expect(() => requireTwoFactorOn(user)).toThrow(TwoFactorSetupRequiredError)
+    expect(user.twoFactorEnabled).toBe(false)
     // Already off: nothing to reset.
     expect(await refusal(resetTwoFactor(database, siti, { userId: daniel }))).toBeInstanceOf(UserError)
   })
