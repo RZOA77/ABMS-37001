@@ -101,7 +101,7 @@ function TwoStepCard({ enabled }: { enabled: boolean }) {
 
       {stage === 'start' ? (
         <form className="stack" noValidate onSubmit={(e) => submit(e, (f) => startSetupFn({ data: { password: field(f, 'password') } }), (r) => { setSecret(r.secret); setStage('scan') })}>
-          <p className="sub" style={{ margin: 0 }}>First, your password.</p>
+          <p className="sub" style={{ margin: 0 }}>First, your password. Once it's on, you're signed out on your other devices.</p>
           {errorBox}
           <label className="f">Password<input className="i" name="password" type="password" autoComplete="current-password" required autoFocus /></label>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -114,7 +114,8 @@ function TwoStepCard({ enabled }: { enabled: boolean }) {
       {stage === 'change' ? (
         <form className="stack" noValidate onSubmit={(e) => submit(e, (f) => startChangeFn({ data: { password: field(f, 'password'), code: field(f, 'code') } }), (r) => { setSecret(r.secret); setStage('scan') })}>
           <p className="sub" style={{ margin: 0 }}>
-            Your password and a code from the app you use now. Your current app keeps working until the new one is set up.
+            Your password and a code from the app you use now. Your current app keeps working until the new one is set up;
+            then you're signed out on your other devices.
             Lost your phone? Ask your administrator to reset two-step sign-in instead.
           </p>
           {errorBox}

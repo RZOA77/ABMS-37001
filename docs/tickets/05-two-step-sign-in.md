@@ -110,6 +110,9 @@ reset, which the rework didn't change.
   write the break-glass runbook: as owner, turn `users.two_factor_enabled` off, clear that person's `auth_two_factors`
   row, delete their sessions, and insert an `audit_events` row (`two_factor_reset`, actor null,
   `after: {by: 'database_owner', ticket: ...}`) by hand (review finding 2).
+- **Whistleblowing ticket (ARCHITECTURE §11 step 6):** with two-step optional, an investigator (who reads case
+  content) or an admin is protected by a password alone unless they opt in. Decide with the pilot whether two-step is
+  required for those roles; the code step, guards and audit already support it (round 3 finding 1).
 - **Notifications ticket:** email the person when two-step is turned on, changed, turned off or reset, so a change
   they didn't make is noticed (review finding 3).
 - Review finding 4 (`requireUser` doesn't enforce two-step) no longer applies: two-step is optional, so nothing
@@ -153,3 +156,13 @@ dropped cookie and a wrong flag); 2, 3, 4 accepted as carried forward; 6, 7, 8 a
 
 **Result:** 2 rounds, final verdict **PASS**. Findings: 0 blocker, 1 should-fix (fixed), 3 carry-forward (deploy,
 notifications ticket, every later feature ticket), 4 nits (1 fixed, 3 answered).
+
+**Round 3** (`386bc22`, the rework to optional two-step): **PASS WITH NOTES.** 0 blocker, 0 should-fix,
+1 carry-forward, 2 nits. 192 tests, build, tsc and db:check pass; no leftover reference to the removed setup gate.
+Earlier fixes still hold; round 1 findings re-assessed under the new decision as in "Carried forward" above.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| R3-1 | With two-step optional, investigator and admin can be password-only | carry-forward | **Carried forward to the whistleblowing ticket** (above): decide with the pilot whether it is required for those roles. The user chose optional for everyone; this is not changed here. |
+| R3-2 | Turning on (and moving phones) signs out other devices, but only "Turn off" said so | nit | **Fixed.** One line of copy on the "Turn on" and "Use a new phone" forms. |
+| R3-3 | No test for: `startSetup`'s 10-an-hour limit; turn-off's "already off" 409; signed-out callers of the new server functions | nit | **Fixed** for the limit (11th start is a 429). **Answered** for the rest: turn-off checks the code against a verified authenticator before the "already off" check, so a person with two-step off is refused with the password-or-code message (the 409 is only reachable in a race with a reset, under the row lock); the server-function wrappers need a live request context and stay checked by reading, as in ticket 04, and each starts with `requireViewer()` / `requireViewerSession()`, which throw `UnauthenticatedError` (tested in tickets 02–03). |

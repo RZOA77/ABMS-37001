@@ -180,6 +180,14 @@ describe('turning two-step sign-in on (decision 1, changed: optional for everyon
     expect(failed.after).toEqual({ reason: 'password' })
   })
 
+  it('starting is limited to 10 an hour per person (each start writes a secret and an audit event)', async () => {
+    const { user } = await signInWithoutCode(d('hafiz.ismail'))
+    for (let i = 0; i < 10; i++) await startSetup(database, user, { password: PASSWORD }, deps())
+    const err = (await refusal(startSetup(database, user, { password: PASSWORD }, deps()))) as UserError
+    expect(err).toBeInstanceOf(UserError)
+    expect(err.status).toBe(429)
+  })
+
   it('setup: shows a QR code and key; two-step stays off until a right first code; nothing secret in the audit', async () => {
     const { user, sessionId } = await signInWithoutCode(d('ravi.chandran'))
     const shown = await startSetup(database, user, { password: PASSWORD }, deps())
