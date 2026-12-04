@@ -175,6 +175,32 @@ export async function readPdfUpload(file: unknown): Promise<Uint8Array> {
   return bytes
 }
 
+// Receipts (ticket 06): a PDF or a photo. The type comes from the file's own first bytes.
+export const RECEIPT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const
+export type ReceiptType = (typeof RECEIPT_TYPES)[number]
+export const MAX_RECEIPT_BYTES = MAX_PDF_BYTES
+
+/** The receipt's bytes and real type; null if no file was attached; a UserError if it can't be used. */
+export async function readReceiptUpload(file: unknown): Promise<{ bytes: Uint8Array; contentType: ReceiptType } | null> {
+  if (file == null || file === '' || (file instanceof Blob && file.size === 0)) return null
+  if (!(file instanceof Blob)) throw new UserError('Attach the receipt as a file.')
+  if (file.size > MAX_RECEIPT_BYTES) throw new UserError('The receipt is too large. The limit is 4 MB.')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const contentType = receiptType(bytes)
+  if (!contentType) throw new UserError('Attach the receipt as a PDF, JPEG or PNG.')
+  return { bytes, contentType }
+}
+
+function receiptType(bytes: Uint8Array): ReceiptType | null {
+  if (startsWith(bytes, '%PDF-')) return 'application/pdf'
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  if (bytes.length > png.length && png.every((b, i) => bytes[i] === b)) return 'image/png'
+  return null
+}
+
+export const EXTENSION: Record<ReceiptType, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }
+
 function startsWith(bytes: Uint8Array, text: string) {
   if (bytes.length < text.length) return false
   for (let i = 0; i < text.length; i++) if (bytes[i] !== text.charCodeAt(i)) return false

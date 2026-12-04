@@ -10,8 +10,10 @@ the role it is for.
 
 Real so far: people, roles and the audit trail (tickets 01-02), **sign-in** (ticket 03):
 every page except sign-in, reset password, speak up and invite needs a session, and you land
-on your role's home; **user admin** (ticket 04); and **policies** (ticket 05): Policies,
-Read and acknowledge, and Policy management.
+on your role's home; **user admin** (ticket 04); **policies** (ticket 05): Policies,
+Read and acknowledge, and Policy management; and **declarations** (ticket 06): New declaration
+and Gift limits. Publish the gifts procedure (tick "This is the gifts, hospitality and donations
+procedure") before declaring.
 
 The static mockups under `public/mockups/` are generated from the design canvas
 (`design/mockups/*.dc.html` on the design branch):
@@ -45,7 +47,7 @@ server log instead of being emailed.
 
 ### File storage
 
-Policy PDFs (and, from ticket 06, receipts) go through `src/server/files.ts`. The bucket
+Policy PDFs and declaration receipts go through `src/server/files.ts`. The bucket
 provider is still TBC, so for now:
 
 | Variable | What it is |

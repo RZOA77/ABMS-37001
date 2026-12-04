@@ -19,7 +19,10 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 // Sign-in events (ticket 03) are on `user`: sign_in, sign_in_failed, sign_out,
 // password_reset_requested, password_reset.
 // Ticket 05: policy (create), policy_version (publish), acknowledgement (acknowledge).
-export const AUDIT_ENTITY_TYPES = ['department', 'user', 'user_role', 'policy', 'policy_version', 'acknowledgement'] as const
+// Ticket 06: gift_limit (set), declaration (submit, reroute), attachment (upload).
+export const AUDIT_ENTITY_TYPES = [
+  'department', 'user', 'user_role', 'policy', 'policy_version', 'acknowledgement', 'gift_limit', 'declaration', 'attachment',
+] as const
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]
 
 export type AuditEntry = {

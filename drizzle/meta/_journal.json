@@ -71,6 +71,20 @@
       "when": 1796360520992,
       "tag": "0009_policies_grants_and_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796361360946,
+      "tag": "0010_gift_limits_declarations_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796361385168,
+      "tag": "0011_declarations_grants_and_guards",
+      "breakpoints": true
     }
   ]
 }

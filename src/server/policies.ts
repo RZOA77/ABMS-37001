@@ -15,10 +15,9 @@ import { type CurrentUser, hasRole, parseId, requireRole, requireUser } from './
 import { audited, type Tx } from './audit'
 import type { Db } from './db/client'
 import { acknowledgements, policies, policyVersions } from './db/schema'
-import { NotFoundError, parseInput, UserError } from './errors'
+import { constraintOf, NotFoundError, parseInput, UserError } from './errors'
 import { type FileStore, MAX_UPLOAD_REQUEST_BYTES, newFileKey, readLimitedForm, readPdfUpload, sha256Hex } from './files'
 import { hit, LIMITS, rateKey } from './rate-limit'
-import { constraintOf } from './users'
 
 /** Today's date in Malaysia, where every date in the policy screens is meant. */
 export const TODAY_KL = sql<string>`(now() at time zone 'Asia/Kuala_Lumpur')::date`

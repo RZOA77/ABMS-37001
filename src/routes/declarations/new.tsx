@@ -1,80 +1,146 @@
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { useState, type FormEvent } from 'react'
 import { AppShell, PageHead } from '../../components/ui'
-import { HOSPITALITY_LIMIT_SEN, rm } from '../../data/sample'
+import { routeFor, type DeclarationType } from '../../lib/declaration-route'
+import { formatRinggit, parseRinggit } from '../../lib/money'
+import { shellRoleFor } from '../../lib/roles'
+import { getDeclarationFormFn } from '../../server/declarations.functions'
 
-export const Route = createFileRoute('/declarations/new')({ component: NewDeclaration })
+// Everyone signed in may declare. The limits, manager and procedure version come from the server;
+// the server works out the route again on submit, so this preview is a convenience only.
+export const Route = createFileRoute('/declarations/new')({
+  loader: () => getDeclarationFormFn(),
+  component: NewDeclaration,
+})
 
-// Ringgit typed by the user -> integer sen. The real app does this on the server with Zod.
-function toSen(input: string): number | null {
-  const clean = input.replace(/[,\s]/g, '')
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null
-  const [whole, frac = ''] = clean.split('.')
-  return Number(whole) * 100 + Number((frac + '00').slice(0, 2))
-}
+type Issue = { path: string; message: string }
+type Submitted = { reference: string; status: 'noted' | 'pending'; steps: string[]; lineManagerName: string | null; emailed: boolean }
+
+const TYPE_LABEL: Record<DeclarationType, string> = { gift: 'gifts', hospitality: 'hospitality', donation: 'donations' }
 
 function NewDeclaration() {
-  const navigate = useNavigate()
-  const [value, setValue] = useState('480.00')
+  const form = Route.useLoaderData()
+  const { viewer } = Route.useRouteContext()
+  const [type, setType] = useState<DeclarationType>('hospitality')
+  const [value, setValue] = useState('')
   const [official, setOfficial] = useState(false)
-  const sen = toSen(value)
-  const above = sen !== null && sen > HOSPITALITY_LIMIT_SEN
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<{ text: string; issues: Issue[] } | null>(null)
+  const [done, setDone] = useState<Submitted | null>(null)
+  const [formKey, setFormKey] = useState(0)
+
+  const sen = value.trim() ? parseRinggit(value) : null
+  const preview = sen ? routeFor({ type, valueSen: sen, publicOfficial: official, hasManager: !!form.managerName }, form.limits) : null
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    let result: { ok: boolean; error?: string; issues?: Issue[] } & Partial<Submitted>
+    try {
+      const res = await fetch('/api/declarations/submit', { method: 'POST', body: new FormData(e.currentTarget) })
+      result = await res.json()
+    } catch {
+      result = { ok: false, error: 'The declaration did not reach the server. Check your connection and try again.' }
+    }
+    setBusy(false)
+    if (!result.ok) {
+      setError({ text: result.error ?? 'Something went wrong.', issues: result.issues ?? [] })
+      return
+    }
+    setDone(result as Submitted)
+    setValue('')
+    setOfficial(false)
+    setFormKey((k) => k + 1)
+    window.scrollTo({ top: 0 })
+  }
+
   return (
-    <AppShell role="staff" active="mydecl">
+    <AppShell role={shellRoleFor(viewer?.roles)} active="mydecl">
       <PageHead
         back={<Link className="back" to="/declarations">← My declarations</Link>}
         title="New declaration"
         sub="Declare before you accept or give, or within 5 working days if that wasn't possible."
       />
+      {done ? (
+        <div className="callout blue" role="status">
+          <div>
+            <strong>Declaration {done.reference} recorded.</strong>{' '}
+            {done.status === 'noted' ? 'It is within the limit, so it is noted; no approval is needed.' : <>It goes to {describeSteps(done.steps, done.lineManagerName)}.{done.emailed ? ' They have been emailed.' : ''}</>}
+          </div>
+        </div>
+      ) : null}
+      {!form.policy ? (
+        <div className="callout amber" role="alert">
+          Declarations can't be recorded yet: compliance hasn't published the gifts, hospitality and donations procedure. Please tell your compliance officer.
+        </div>
+      ) : null}
+      {error ? (
+        <div className="callout red" role="alert">
+          <div>
+            {error.text}
+            {error.issues.length ? <ul style={{ margin: '6px 0 0' }}>{error.issues.map((i) => <li key={i.path + i.message}>{i.message}</li>)}</ul> : null}
+          </div>
+        </div>
+      ) : null}
       <div className="row">
-        <form className="card stack" style={{ flex: '999 1 480px', padding: 28, gap: 18 }} onSubmit={(e) => { e.preventDefault(); navigate({ to: '/declarations' }) }}>
+        <form key={formKey} className="card stack" style={{ flex: '999 1 480px', padding: 28, gap: 18 }} onSubmit={onSubmit}>
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
             <legend className="f" style={{ marginBottom: 8 }}>What is it?</legend>
             <div className="toolbar">
-              <label className="choice"><input type="radio" name="type" /> Gift</label>
-              <label className="choice"><input type="radio" name="type" defaultChecked /> Hospitality</label>
-              <label className="choice"><input type="radio" name="type" /> Donation or sponsorship</label>
+              {(['gift', 'hospitality', 'donation'] as const).map((t) => (
+                <label key={t} className="choice">
+                  <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} /> {t === 'gift' ? 'Gift' : t === 'hospitality' ? 'Hospitality' : 'Donation or sponsorship'}
+                </label>
+              ))}
             </div>
           </fieldset>
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
             <legend className="f" style={{ marginBottom: 8 }}>Did you give it or receive it?</legend>
             <div className="toolbar">
-              <label className="choice"><input type="radio" name="dir" /> I gave it</label>
-              <label className="choice"><input type="radio" name="dir" defaultChecked /> I received it</label>
+              <label className="choice"><input type="radio" name="direction" value="given" required /> I gave it</label>
+              <label className="choice"><input type="radio" name="direction" value="received" required /> I received it</label>
             </div>
           </fieldset>
-          <label className="f">Counterparty <span className="hint">The company or person on the other side</span><input className="i" defaultValue="Example Logistics Sdn Bhd" /></label>
+          <label className="f">Counterparty <span className="hint">The company or person on the other side</span><input className="i" name="counterparty" required maxLength={200} /></label>
           <label className="check" style={{ padding: '12px 14px', background: '#fff8e8', borderRadius: 8 }}>
-            <input type="checkbox" checked={official} onChange={(e) => setOfficial(e.target.checked)} style={{ marginTop: 3 }} />
+            <input type="checkbox" name="publicOfficial" checked={official} onChange={(e) => setOfficial(e.target.checked)} style={{ marginTop: 3 }} />
             <span><strong>A public official is involved</strong><br /><span className="hint">Government, regulator or state-owned company staff. Always needs compliance review.</span></span>
           </label>
           <div className="grid2">
-            <label className="f">Date<input className="i" type="date" defaultValue="2026-11-28" /></label>
+            <label className="f">Date<input className="i" type="date" name="occurredOn" required defaultValue={form.today} /></label>
             <label className="f">Estimated value (RM)
-              <input className="i" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={sen === null} />
-              {sen === null ? <span className="hint" style={{ color: '#8b1a1a' }}>Enter an amount like 480 or 480.00</span> : null}
+              <input className="i" name="value" inputMode="decimal" required value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={value.trim() !== '' && !sen} />
+              {value.trim() && !sen ? <span className="hint" style={{ color: '#8b1a1a' }}>Enter an amount like 480 or 480.00</span> : null}
             </label>
           </div>
-          <label className="f">Description<textarea className="i" rows={3} defaultValue="Dinner at a restaurant in KL after the quarterly logistics review, for 4 people." /></label>
-          <label className="f">Business reason<textarea className="i" rows={2} defaultValue="Relationship meeting after contract review. No tender open with this supplier." /></label>
-          <label className="f">Receipt or photo <span className="hint">Optional</span><input className="i" type="file" /></label>
+          <label className="f">Description<textarea className="i" name="description" rows={3} required maxLength={2000} /></label>
+          <label className="f">Business reason<textarea className="i" name="businessReason" rows={2} required maxLength={1000} /></label>
+          <label className="f">Receipt or photo <span className="hint">Optional. PDF, JPEG or PNG, up to 4 MB.</span><input className="i" type="file" name="receipt" accept="application/pdf,image/jpeg,image/png" /></label>
           <div className="toolbar" style={{ justifyContent: 'flex-end', borderTop: '1px solid #eef1f4', paddingTop: 18 }}>
             <Link className="btn2" to="/declarations">Cancel</Link>
-            <button className="btn" type="submit" disabled={sen === null}>Submit declaration</button>
+            <button className="btn" type="submit" disabled={busy || !form.policy}>{busy ? 'Submitting…' : 'Submit declaration'}</button>
           </div>
         </form>
         <aside className="card stack callout amber" style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 12, padding: '20px 24px' }} aria-live="polite">
           <h2 className="h2" style={{ fontSize: 15 }}>Limit check</h2>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{sen === null ? '—' : rm(sen)}</div>
+          <div style={{ fontSize: 28, fontWeight: 700 }}>{sen ? formatRinggit(sen) : '—'}</div>
           <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-            {sen === null ? 'Enter a value to check it against the limit.'
-              : official ? <>A public official is involved, so it goes to <strong>compliance</strong> for review, whatever the value.</>
-              : above ? <>Above the <strong>{rm(HOSPITALITY_LIMIT_SEN)}</strong> limit for hospitality, so it goes to <strong>Daniel Tan</strong> (your manager) for approval.</>
-              : <>Within the <strong>{rm(HOSPITALITY_LIMIT_SEN)}</strong> limit. It will be recorded as <strong>Noted</strong>, no approval needed.</>}
+            {!preview ? 'Enter a value to check it against the limit.'
+              : preview.status === 'noted' ? <>Within the <strong>{formatRinggit(preview.limitSen!)}</strong> limit for {TYPE_LABEL[type]}. It will be recorded as <strong>Noted</strong>, no approval needed.</>
+              : <>
+                  {type === 'donation' ? 'Donations and sponsorships always need approval. ' : official ? 'A public official is involved. ' : <>Above the <strong>{formatRinggit(preview.limitSen!)}</strong> limit for {TYPE_LABEL[type]}. </>}
+                  It goes to <strong>{describeSteps(preview.steps, form.managerName)}</strong>.
+                </>}
           </div>
-          <div className="hint" style={{ lineHeight: 1.45 }}>The limit and policy version (Gifts, Hospitality and Donations Procedure v2.1) are saved with your declaration.</div>
+          {form.policy ? <div className="hint" style={{ lineHeight: 1.45 }}>The limit and policy version ({form.policy.title} v{form.policy.versionNo}) are saved with your declaration.</div> : null}
         </aside>
       </div>
     </AppShell>
   )
+}
+
+function describeSteps(steps: string[], managerName: string | null) {
+  const names = steps.map((s) => (s === 'line_manager' ? `${managerName ?? 'your line manager'} (your manager)` : s === 'compliance' ? 'compliance' : 'top management'))
+  return names.length <= 1 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')}, then ${names[names.length - 1]}`
 }

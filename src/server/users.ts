@@ -30,10 +30,13 @@ import {
   userRoles,
   users,
 } from './db/schema'
+import { movePendingApprovals } from './declarations'
 import type { Mailer } from './mail'
 import { MIN_PASSWORD_LENGTH } from './auth'
 import { hit, LIMITS, rateKey, under } from './rate-limit'
-import { NotFoundError, parseInput, UserError } from './errors'
+import { constraintOf, NotFoundError, parseInput, UserError } from './errors'
+
+export { constraintOf }
 
 export const INVITE_DAYS = 5
 export const INVITE_LINK_FAILED = 'This link has expired or was already used. Ask your administrator to send a new one.'
@@ -469,7 +472,7 @@ export async function updateUser(database: Db, actorId: unknown, input: unknown)
 
 const userIdInput = z.object({ userId: z.guid() })
 
-export type DeactivateResult = { sessionsEnded: number; reportsMoved: number; invitesCancelled: number }
+export type DeactivateResult = { sessionsEnded: number; reportsMoved: number; invitesCancelled: number; approvalsMoved: number }
 
 /**
  * Stops sign-in at once: the person's sessions are deleted (ticket 03 carry-forward), so an
@@ -515,6 +518,18 @@ export async function deactivateUser(database: Db, actorId: unknown, input: unkn
         })
       }
 
+      // Ticket 04 carry-forward, done in ticket 06: their pending approvals follow their reports.
+      const moved = await movePendingApprovals(tx, userId, before.managerId)
+      for (const d of moved) {
+        record({
+          entityType: 'declaration',
+          entityId: d.id,
+          action: 'reroute',
+          before: { lineManagerId: userId },
+          after: { lineManagerId: d.lineManagerId, approvalSteps: d.approvalSteps, reason: 'manager_deactivated' },
+        })
+      }
+
       const ended = await tx.delete(authSessions).where(eq(authSessions.userId, userId)).returning({ id: authSessions.id })
       const cancelled = await tx
         .update(userInvites)
@@ -522,7 +537,12 @@ export async function deactivateUser(database: Db, actorId: unknown, input: unkn
         .where(and(eq(userInvites.userId, userId), isNull(userInvites.acceptedAt), isNull(userInvites.cancelledAt)))
         .returning({ id: userInvites.id })
 
-      const result = { sessionsEnded: ended.length, reportsMoved: reports.length, invitesCancelled: cancelled.length }
+      const result = {
+        sessionsEnded: ended.length,
+        reportsMoved: reports.length,
+        invitesCancelled: cancelled.length,
+        approvalsMoved: moved.length,
+      }
       record({ entityType: 'user', entityId: userId, action: 'deactivate', before: { active: true }, after: { active: false, ...result } })
       return result
     })
@@ -773,13 +793,4 @@ export async function sendResetLink(
     record({ entityType: 'user', entityId: userId, action: 'password_reset_link_sent', after: { by: 'admin' } })
   })
   return { ok: true as const }
-}
-
-export function constraintOf(err: unknown): string | undefined {
-  let e = err as { constraint_name?: unknown; cause?: unknown } | undefined
-  // Drizzle wraps driver errors; the Postgres detail is on `cause`.
-  for (let i = 0; e && i < 3; i++, e = e.cause as typeof e) {
-    if (typeof e.constraint_name === 'string') return e.constraint_name
-  }
-  return undefined
 }

@@ -101,3 +101,13 @@ export function toErrorResponse(err: unknown, scope: string): { status: number; 
     body: { error: `Something went wrong. Please try again, or quote reference ${reference}.`, reference },
   }
 }
+
+/** The Postgres constraint (or trigger CONSTRAINT name) behind an error, if any. */
+export function constraintOf(err: unknown): string | undefined {
+  let e = err as { constraint_name?: unknown; cause?: unknown } | undefined
+  // Drizzle wraps driver errors; the Postgres detail is on `cause`.
+  for (let i = 0; e && i < 3; i++, e = e.cause as typeof e) {
+    if (typeof e.constraint_name === 'string') return e.constraint_name
+  }
+  return undefined
+}

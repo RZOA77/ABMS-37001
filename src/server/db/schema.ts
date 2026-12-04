@@ -343,6 +343,137 @@ export const acknowledgements = pgTable(
   ],
 )
 
+// Ticket 06: gifts, hospitality and donations.
+
+// Limits are versions: a change is a new row, the latest row is in force, and each
+// declaration points at the row it was checked against, so a change applies to new
+// declarations only. Append-only for everyone (trigger, migration 0011). Money in sen.
+export const giftLimits = pgTable(
+  'gift_limits',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    // Per person, per occasion.
+    hospitalitySen: bigint('hospitality_sen', { mode: 'number' }).notNull(),
+    // Per gift.
+    giftSen: bigint('gift_sen', { mode: 'number' }).notNull(),
+    // Above this, top management approves too.
+    secondApprovalSen: bigint('second_approval_sen', { mode: 'number' }).notNull(),
+    reason: text('reason').notNull(),
+    // Null only for the initial limits set by the migration (a trigger refuses null from the app).
+    setBy: uuid('set_by').references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    check('gift_limits_positive', sql`${t.hospitalitySen} > 0 AND ${t.giftSen} > 0`),
+    // Second approval sits above both limits, so "needs top management" implies "above the limit".
+    check(
+      'gift_limits_second_above_limits',
+      sql`${t.secondApprovalSen} >= ${t.hospitalitySen} AND ${t.secondApprovalSen} >= ${t.giftSen}`,
+    ),
+    check('gift_limits_reason_not_blank', sql`length(btrim(${t.reason})) > 0`),
+    index('gift_limits_set_at_idx').on(t.setAt),
+  ],
+)
+
+export const DECLARATION_TYPES = ['gift', 'hospitality', 'donation'] as const
+export const declarationTypeEnum = pgEnum('declaration_type', DECLARATION_TYPES)
+export const DIRECTIONS = ['given', 'received'] as const
+export const directionEnum = pgEnum('declaration_direction', DIRECTIONS)
+// noted: within the limit, no approval. pending: waiting on the steps below. approved and
+// rejected are set by the decision ticket (07).
+export const DECLARATION_STATUSES = ['noted', 'pending', 'approved', 'rejected'] as const
+export const declarationStatusEnum = pgEnum('declaration_status', DECLARATION_STATUSES)
+// Who must approve, in order. Worked out on the server when the declaration is made.
+export const APPROVAL_STEPS = ['line_manager', 'compliance', 'top_management'] as const
+export type ApprovalStep = (typeof APPROVAL_STEPS)[number]
+export const approvalStepEnum = pgEnum('approval_step', APPROVAL_STEPS)
+
+export const declarations = pgTable(
+  'declarations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    // Shown to people as D-0001.
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    declarantId: uuid('declarant_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    type: declarationTypeEnum('type').notNull(),
+    direction: directionEnum('direction').notNull(),
+    counterparty: text('counterparty').notNull(),
+    publicOfficial: boolean('public_official').notNull(),
+    occurredOn: date('occurred_on').notNull(),
+    // Brief rule 5: integer sen.
+    valueSen: bigint('value_sen', { mode: 'number' }).notNull(),
+    description: text('description').notNull(),
+    businessReason: text('business_reason').notNull(),
+    status: declarationStatusEnum('status').notNull(),
+    approvalSteps: approvalStepEnum('approval_steps').array().notNull(),
+    // Who approves the line_manager step: the declarant's manager when it was made. Moves to
+    // the next manager up if that person is deactivated while it is pending.
+    lineManagerId: uuid('line_manager_id').references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
+    // Snapshots (ARCHITECTURE §3, question 5): the limits row and policy version in force
+    // when it was made, and the one limit that applied (null for donations, which have none).
+    giftLimitId: uuid('gift_limit_id')
+      .notNull()
+      .references(() => giftLimits.id, { onDelete: 'restrict' }),
+    limitSenAtTime: bigint('limit_sen_at_time', { mode: 'number' }),
+    secondApprovalSenAtTime: bigint('second_approval_sen_at_time', { mode: 'number' }).notNull(),
+    policyVersionId: uuid('policy_version_id')
+      .notNull()
+      .references(() => policyVersions.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    uniqueIndex('declarations_number_key').on(t.number),
+    check('declarations_value_positive', sql`${t.valueSen} > 0`),
+    check('declarations_counterparty_not_blank', sql`length(btrim(${t.counterparty})) > 0`),
+    check('declarations_description_not_blank', sql`length(btrim(${t.description})) > 0`),
+    check('declarations_reason_not_blank', sql`length(btrim(${t.businessReason})) > 0`),
+    // Noted means nothing to approve; anything else has at least one step.
+    check(
+      'declarations_steps_match_status',
+      sql`(${t.status} = 'noted') = (cardinality(${t.approvalSteps}) = 0)`,
+    ),
+    check(
+      'declarations_line_manager_step',
+      sql`('line_manager' = ANY(${t.approvalSteps})) = (${t.lineManagerId} IS NOT NULL)`,
+    ),
+    // Brief rule 2: nobody approves their own declaration.
+    check('declarations_not_own_manager', sql`${t.lineManagerId} IS NULL OR ${t.lineManagerId} <> ${t.declarantId}`),
+    check('declarations_limit_by_type', sql`(${t.type} = 'donation') = (${t.limitSenAtTime} IS NULL)`),
+    index('declarations_declarant_idx').on(t.declarantId, t.createdAt),
+    index('declarations_line_manager_idx').on(t.lineManagerId).where(sql`${t.status} = 'pending'`),
+  ],
+)
+
+// Files attached to a record (ARCHITECTURE §4). Today: receipts on declarations. The file is
+// in storage; this row holds its key and hash. Never deleted.
+export const ATTACHMENT_ENTITIES = ['declaration'] as const
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityType: text('entity_type', { enum: ATTACHMENT_ENTITIES }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    fileKey: text('file_key').notNull(),
+    contentType: text('content_type').notNull(),
+    fileBytes: bigint('file_bytes', { mode: 'number' }).notNull(),
+    sha256: text('sha256').notNull(),
+    uploadedBy: uuid('uploaded_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    uniqueIndex('attachments_file_key_key').on(t.fileKey),
+    check('attachments_entity_type_known', sql`${t.entityType} IN ('declaration')`),
+    check('attachments_content_type_known', sql`${t.contentType} IN ('application/pdf', 'image/jpeg', 'image/png')`),
+    check('attachments_sha256_shape', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check('attachments_bytes_positive', sql`${t.fileBytes} > 0`),
+    index('attachments_entity_idx').on(t.entityType, t.entityId),
+  ],
+)
+
 export type Department = typeof departments.$inferSelect
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
@@ -350,3 +481,5 @@ export type UserRole = typeof userRoles.$inferSelect
 export type AuditEvent = typeof auditEvents.$inferSelect
 export type Policy = typeof policies.$inferSelect
 export type PolicyVersion = typeof policyVersions.$inferSelect
+export type GiftLimit = typeof giftLimits.$inferSelect
+export type Declaration = typeof declarations.$inferSelect

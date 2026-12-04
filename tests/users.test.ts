@@ -384,7 +384,7 @@ describe('deactivate and reactivate (done when 6)', () => {
     expect(reports.length).toBeGreaterThan(0)
 
     const result = await deactivateUser(db, id['siti.aminah'], { userId: daniel })
-    expect(result).toEqual({ sessionsEnded: 2, reportsMoved: reports.length, invitesCancelled: 0 })
+    expect(result).toEqual({ sessionsEnded: 2, reportsMoved: reports.length, invitesCancelled: 0, approvalsMoved: 0 })
 
     expect(await viewerFromHeaders(db, auth, one.headers)).toBeNull()
     expect(await viewerFromHeaders(db, auth, two.headers)).toBeNull()
