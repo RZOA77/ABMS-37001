@@ -1,7 +1,8 @@
 # Ticket 05 · Two-step sign-in (authenticator app)
 
-**Status:** reworked on branch `feature/05-two-step-sign-in` (PR #6) after the user tried the preview: two-step sign-in
-is now optional (decision 1, changed 4 Dec 2026). Review of the rework: see "Review", rounds 3 on.
+**Status:** done on branch `feature/05-two-step-sign-in` (PR #6). After the user tried the preview, two-step sign-in
+became optional (decision 1, changed 4 Dec 2026) and "Try as…" was added for the preview site (decision 5). Review
+passed: 6 rounds, final verdict PASS.
 
 ## Why
 A password alone is the only thing between an outsider and the registers: declarations, due diligence and,
@@ -214,3 +215,10 @@ uncapped session, or bypass the database marker.
 | R5-2 | The database marker is the only fence if a production database ever carried it and a preview pointed at it | carry-forward | **Carried forward to deploy** (above): check the marker after restores and branches; optional extra checks listed. Needs two operator mistakes; on Vercel production `VERCEL_ENV` already turns it off. |
 | R5-3 | When off, the endpoint still counted rate-limit hits before answering 404 | nit | **Fixed.** The before hook checks "on" first and answers 404 without writing; the production test asserts `rate_limits` stays empty. |
 | R5-4 | The two-step refusal (400) differs from the 404s | nit | **Answered.** Deliberate: it is only reachable for sample people on a preview, and tells the tester why that person can't be picked. |
+
+**Round 6** (`566dada`): **PASS.** R5-3 confirmed fixed (the test would fail if the order were reverted); R5-1, R5-2
+recorded; R5-4 answer accepted. 202 tests, build, tsc and db:check pass. No new findings.
+
+**Overall result:** 6 rounds, final verdict **PASS**. All rounds together: 0 blocker; 1 should-fix (fixed);
+6 carry-forward (deploy ×3 with a go-live checklist, notifications ticket, whistleblowing ticket, plus one that no
+longer applies after decision 1 changed); 8 nits (4 fixed, 4 answered).
