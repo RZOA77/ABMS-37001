@@ -22,6 +22,14 @@ export const LIMITS = {
   // a whole office behind one address can open and accept their own invites freely, while
   // guessing at tokens is still slowed.
   inviteFailIp: { max: 20, windowSeconds: 60 * 60 },
+  // Ticket 05: codes from the authenticator app (or backup codes). Per person: 10 tries in 15
+  // minutes leaves a 6-digit code about 1 in 33,000 per window. Per IP: slows trying many people.
+  // Better Auth also ends one sign-in challenge after 5 wrong codes and locks code entry for 15
+  // minutes after 10 wrong in a row (its own counters, on auth_two_factors).
+  twoFactorCodeUser: { max: 10, windowSeconds: 15 * 60 },
+  twoFactorCodeIp: { max: 50, windowSeconds: 15 * 60 },
+  // Starting setup or a move to a new phone (each start writes a secret and an audit event).
+  twoFactorStartUser: { max: 10, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Limit>
 
 export function rateKey(secret: string, purpose: string, value: string) {

@@ -7,9 +7,10 @@
 // ActionResult and the matching HTTP status, never a stack trace (checklist item 8).
 import { notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest, setResponseStatus } from '@tanstack/react-start/server'
+import { appendResponseHeader, getRequest, setResponseStatus } from '@tanstack/react-start/server'
 import { APIError } from 'better-auth/api'
 import { auth } from './auth'
+import { acceptInviteAndSignIn } from './invite-sign-in'
 import { db } from './db/client'
 import { authEnv } from './env'
 import { NotFoundError, toErrorResponse, UnauthenticatedError, UserError, type ErrorBody } from './errors'
@@ -74,7 +75,8 @@ export const getUserFormOptionsFn = createServerFn({ method: 'GET' }).handler(()
 export const getMyProfileFn = createServerFn({ method: 'GET' }).handler(() =>
   load(async () => {
     const viewer = await requireViewer()
-    return people.getUserProfile(db(), viewer, viewer.id)
+    // Ticket 05: My profile's two-step card shows On/Off.
+    return { ...(await people.getUserProfile(db(), viewer, viewer.id)), twoFactorEnabled: viewer.twoFactorEnabled }
   }),
 )
 
@@ -127,6 +129,13 @@ export const getInviteFn = createServerFn({ method: 'POST' })
   .validator(passThrough)
   .handler(({ data }) => act(async () => ({ invite: await people.getInvite(db(), data, inviteRequest()) })))
 
+/** Accept, then sign straight in (src/server/invite-sign-in.ts), forwarding the session cookie. */
 export const acceptInviteFn = createServerFn({ method: 'POST' })
   .validator(passThrough)
-  .handler(({ data }) => act(async () => people.acceptInvite(db(), data, inviteRequest())))
+  .handler(({ data }) =>
+    act(async () => {
+      const { email, signedIn, cookies } = await acceptInviteAndSignIn(db(), auth(), data, inviteRequest(), getRequest().headers)
+      for (const cookie of cookies) appendResponseHeader('set-cookie', cookie)
+      return { email, signedIn }
+    }),
+  )

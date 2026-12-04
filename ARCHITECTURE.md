@@ -66,6 +66,7 @@ Single organisation in v1 (multi-tenant is Out). All ids are UUIDs; all timestam
 | `evidence_exports` | period_start, period_end, generated_by, file_key, sha256, row_counts (jsonb) | Immutable once written. |
 | `audit_events` | actor_id (nullable for anonymous), entity_type, entity_id, action, before (jsonb), after (jsonb), at | Insert-only. Written in the same transaction as the change. |
 | `rate_limits` | key, window_start, count | Sign-in, reset, anonymous report, case status check, uploads. |
+| `auth_two_factors` | user_id (unique), secret (encrypted), backup_codes (encrypted), verified, last_used_step, pending_secret | Ticket 05: authenticator app, required for everyone. Never deleted; an admin reset clears it. |
 | `auth_accounts`, `auth_sessions`, `auth_verifications` | user_id → users; password hash; session token, expires_at; hashed reset token | Better Auth's tables (ticket 03), keyed by `users.id`. Sessions and used reset tokens are deleted: the only `DELETE` grants `abms_app` has. No IP or user agent stored. |
 
 ## 5. How the never-break rules are enforced

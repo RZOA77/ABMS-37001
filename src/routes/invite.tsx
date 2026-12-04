@@ -1,8 +1,10 @@
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Brand } from '../components/ui'
 import { formatDate } from '../lib/roles'
+import { homeFor } from '../lib/navigation'
 import { acceptInviteFn, getInviteFn } from '../server/users.functions'
+import { getViewer } from '../server/viewer.functions'
 
 // Signed out: someone accepting an invite has no account yet. Opened from the invite email.
 export const Route = createFileRoute('/invite')({
@@ -40,6 +42,7 @@ function AcceptInvite() {
 
 function SetPassword({ token, invite }: { token: string; invite: { email: string; inviter: string; expiresAt: Date | string } }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
@@ -58,7 +61,15 @@ function SetPassword({ token, invite }: { token: string; invite: { email: string
       setError('issues' in result && result.issues?.length ? result.issues.map((i) => i.message).join(' ') : result.error)
       return
     }
-    await navigate({ to: '/sign-in', search: { account: 'ready' }, replace: true })
+    // Ticket 05: signed straight in, to their home. Two-step sign-in is optional (My profile).
+    // If signing in was refused (rate limit), the account is made: they sign in by hand.
+    if (result.signedIn) {
+      const viewer = await getViewer()
+      await router.invalidate()
+      await navigate({ href: homeFor(viewer?.roles ?? []), replace: true })
+    } else {
+      await navigate({ to: '/sign-in', search: { account: 'ready' }, replace: true })
+    }
   }
 
   return (

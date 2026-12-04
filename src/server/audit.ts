@@ -17,7 +17,9 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 // Every audited thing is listed here, so a typo can't start a new, unread trail.
 // Sign-in events (ticket 03) are on `user`: sign_in, sign_in_failed, sign_out,
-// password_reset_requested, password_reset.
+// password_reset_requested, password_reset. Ticket 05 adds sign_in_code_asked,
+// sign_in_code_failed and two_factor_* (setup_started, enabled, change_started,
+// change_failed, changed, reset).
 export const AUDIT_ENTITY_TYPES = ['department', 'user', 'user_role'] as const
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]
 

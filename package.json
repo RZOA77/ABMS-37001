@@ -17,17 +17,20 @@
     "db:check": "drizzle-kit check && node scripts/check-migrations-current.mjs"
   },
   "dependencies": {
+    "@better-auth/utils": "0.5.1",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.170.0",
     "better-auth": "1.7.24",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.7",
+    "qrcode": "1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/qrcode": "1.5.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.1",

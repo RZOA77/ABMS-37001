@@ -14,6 +14,8 @@ export type CurrentUser = {
   email: string
   departmentId: string
   managerId: string | null
+  // Ticket 05: two-step sign-in is on (optional; asked for at sign-in when on).
+  twoFactorEnabled: boolean
   roles: ReadonlySet<Role>
 }
 
@@ -38,6 +40,7 @@ export async function loadCurrentUser(database: Db, userId: unknown): Promise<Cu
       email: users.email,
       departmentId: users.departmentId,
       managerId: users.managerId,
+      twoFactorEnabled: users.twoFactorEnabled,
     })
     .from(users)
     .where(and(eq(users.id, id.data), eq(users.active, true)))
