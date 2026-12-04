@@ -24,7 +24,7 @@ import { authEnv } from './env'
 import { mailerFor, type Mailer } from './mail'
 import { originAllowed, originRefused } from './origin'
 import { clientIp, hit, LIMITS, rateKey } from './rate-limit'
-import { type DeployEnv, PREVIEW_PICK_PATH, previewPick } from './preview-sign-in'
+import { type DeployEnv, PREVIEW_PICK_PATH, previewPick, previewSignInEnabled } from './preview-sign-in'
 import { consumeCode, ISSUER, normaliseCode, TOTP_DIGITS, TOTP_PERIOD_SECONDS, WRONG_CODE } from './totp'
 
 export const AUTH_BASE_PATH = '/api/auth'
@@ -337,6 +337,11 @@ export function createAuth({ database, secret, baseURL, mailer, deployEnv = proc
           return { context: { body: { ...ctx.body, email, rememberMe: ctx.body?.rememberMe === true } } }
         }
         if (ctx.path === PREVIEW_PICK_PATH) {
+          // Off (production, unmarked database): 404 before anything is written, so the live site's
+          // endpoint can't add rate_limits rows or spend anyone's sign-in budget (round 5 nit 3).
+          if (!(await previewSignInEnabled(database, deployEnv()))) {
+            throw new APIError('NOT_FOUND', { code: 'NOT_FOUND', message: 'Not found.' })
+          }
           // The same limits as the password sign-in, under the same keys.
           const email = normaliseEmail(ctx.body?.email)
           const okEmail = await hit(database, rateKey(secret, 'sign-in-email', String(email)), LIMITS.signInEmail)

@@ -105,6 +105,8 @@ describe('where it is on', () => {
     const res = await pick(d('siti.aminah'))
     expect(res.status).toBe(404)
     expect(sessionCookie(res)).toBeUndefined()
+    // Nothing written: no rate-limit rows, so nobody's sign-in budget is spent (round 5 nit 3).
+    expect(await owner`select key from rate_limits`).toHaveLength(0)
   })
 
   it('off on a preview whose database is unmarked or marked production', async () => {

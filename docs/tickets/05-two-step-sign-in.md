@@ -133,6 +133,13 @@ reset, which the rework didn't change.
   required for those roles; the code step, guards and audit already support it (round 3 finding 1).
 - **Notifications ticket:** email the person when two-step is turned on, changed, turned off or reset, so a change
   they didn't make is noticed (review finding 3).
+- **Deploy, go-live checklist ("Try as…", round 5 findings 1–2):**
+  - Vercel Deployment Protection on for previews is required, not just recommended: without it, anyone with a preview
+    URL can pick the sample admin and, if the Preview environment has real mail credentials, send ABMS-branded
+    invite emails to any address. Use no mail credentials (or a sandbox mailer) on the Preview environment.
+  - The production database must never carry the `abms.environment=development|preview` marker (check after any
+    restore or branch made from `dev`). Optional hardening if wanted: also refuse when the database holds people who
+    are not sample data (the seed's own check), or require an opt-in env var set only on Vercel Preview.
 - Review finding 4 (`requireUser` doesn't enforce two-step) no longer applies: two-step is optional, so nothing
   needs enforcing beyond the sign-in code step. Finding 3's "end every session at deploy" no longer applies either:
   nobody is made to enrol, so there is no first-enrolment race at deploy.
@@ -196,3 +203,14 @@ R3-1 recorded. 193 tests, build, tsc and db:check pass. No new findings.
 **Result for the optional-two-step rework:** rounds 3–4, final verdict **PASS**. 1 carry-forward (whistleblowing
 ticket), 2 nits (1 fixed + 1 fixed/answered).
 
+**Round 5** (`3933b73`, "Try as…" on the preview site): **PASS WITH NOTES.** 0 blocker, 0 should-fix,
+2 carry-forward, 2 nits. 202 tests, build, tsc and db:check pass; no sample email or marker string in the browser
+bundle. The reviewer could not turn it on in production, get a session for a non-sample or two-step person, get an
+uncapped session, or bypass the database marker.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| R5-1 | A public preview URL lets anyone pick the sample admin and, with real mail credentials, send invite emails | carry-forward | **Carried forward to deploy** as a go-live checklist item: Deployment Protection on previews, no real mail credentials on Preview (above). |
+| R5-2 | The database marker is the only fence if a production database ever carried it and a preview pointed at it | carry-forward | **Carried forward to deploy** (above): check the marker after restores and branches; optional extra checks listed. Needs two operator mistakes; on Vercel production `VERCEL_ENV` already turns it off. |
+| R5-3 | When off, the endpoint still counted rate-limit hits before answering 404 | nit | **Fixed.** The before hook checks "on" first and answers 404 without writing; the production test asserts `rate_limits` stays empty. |
+| R5-4 | The two-step refusal (400) differs from the 404s | nit | **Answered.** Deliberate: it is only reachable for sample people on a preview, and tells the tester why that person can't be picked. |
