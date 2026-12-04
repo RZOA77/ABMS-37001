@@ -1,6 +1,6 @@
 # Ticket 05 · Policies and acknowledgements
 
-**Status:** built on branch `feature/05-policies` (based on `main` after ticket 04). Review: see below.
+**Status:** done on branch `feature/05-policies` (based on `main` after ticket 04). Review passed.
 
 ## Why
 Every staff member must acknowledge the ABC Policy, and the organisation must be able to show who acknowledged
@@ -57,3 +57,22 @@ each declaration.
 - **Two-step sign-in:** moved to a later ticket (above).
 - **Evidence pack** (review finding 2): list acknowledgements by people deactivated since, too (the management
   report counts active people only, by design). The acknowledgement's audit event keeps the name as it was then.
+
+## Review (different-model review, ARCHITECTURE §10)
+Sonnet reviewer (`ticket-reviewer` instructions; the repo agent wasn't loaded as an agent type in this session, so its
+definition was given to a Sonnet agent to follow).
+
+**Round 1** (`494d1ac`): CHANGES NEEDED. 1 should-fix, 1 carry-forward, 3 nits.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | Upload route parsed the whole body before the role check; size limit trusted Content-Length only | should-fix | **Fixed.** `publishFromRequest` checks compliance before reading a byte; `readLimitedForm` counts bytes as they arrive. Tested: non-compliance gets 404 with the body unread; an endless chunked body is stopped. |
+| 2 | Acknowledgement keeps the person by id only; deactivated people drop out of every report | carry-forward | **Fixed in part:** the audit event keeps the name. Listing deactivated people's acknowledgements **carried forward to the evidence pack**. |
+| 3 | Trigger compared "2" and "2.0" differently from the app | nit | **Fixed.** Padded to three parts; tested ("4.1.0" after "4.1" refused). Migration 0009 edited in place: it had reached no shared database. |
+| 4 | A top manager who is also a line manager sees counts only | nit | **Answered.** First match wins (comment on `reportScope`); their team view is on their home, ticket 12. |
+| 5 | Effective dates can be in the past | nit | **Answered.** Deliberate, so policies already in force can be recorded at set-up (Notes). |
+
+**Round 2** (`921ddee`): **PASS.** All five confirmed fixed; no new findings.
+
+**Result:** 2 rounds, final verdict **PASS**. Findings: 0 blocker, 1 should-fix (fixed), 1 carry-forward (evidence pack),
+3 nits (1 fixed, 2 answered).
