@@ -33,7 +33,8 @@ import {
   startSetup,
   type TwoFactorDeps,
 } from '../src/server/two-factor'
-import { getUserDetail } from '../src/server/users'
+import { acceptInviteAndSignIn } from '../src/server/invite-sign-in'
+import { getUserDetail, inviteUser } from '../src/server/users'
 import { createAppLogin, createTestDatabase } from './helpers/test-db'
 
 const BASE = 'http://localhost:3000'
@@ -48,6 +49,7 @@ let appClient: ReturnType<typeof postgres>
 let database: Db
 let auth: Auth
 let key: TwoFactorKey
+let mail: ReturnType<typeof memoryMailer>
 
 beforeAll(async () => {
   testDb = await createTestDatabase()
@@ -57,7 +59,8 @@ beforeAll(async () => {
   owner = postgres(testDb.url, { max: 1, onnotice: () => {} })
   appClient = postgres(appLogin.url, { max: 3, onnotice: () => {} })
   database = drizzle(appClient, { schema, casing: 'snake_case' })
-  auth = createAuth({ database, secret: SECRET, baseURL: BASE, mailer: memoryMailer().mailer })
+  mail = memoryMailer()
+  auth = createAuth({ database, secret: SECRET, baseURL: BASE, mailer: mail.mailer })
   key = (await auth.$context).secretConfig
 })
 
@@ -315,9 +318,15 @@ describe('sign-in with two-step on (done when 1, 2, 3, 7)', () => {
     nextStep()
     const { cookie } = await passwordStep(d('jason.wong'))
     for (let i = 0; i < 5; i++) expect((await post('/two-factor/verify-totp', { code: '000000' }, { cookie })).status).toBe(401)
-    const res = await post('/two-factor/verify-totp', { code: await codeFor(secret) }, { cookie })
-    expect(res.status).toBeGreaterThanOrEqual(400)
-    expect([TOO_MANY_WRONG_CODES, SIGN_IN_EXPIRED]).toContain((await res.json()).message)
+    // The 6th try ends the challenge, right code or not; after that it is gone.
+    const sixth = await post('/two-factor/verify-totp', { code: await codeFor(secret) }, { cookie })
+    expect(sixth.status).toBe(400)
+    expect((await sixth.json()).message).toBe(TOO_MANY_WRONG_CODES)
+    expect(sessionCookieOf(sixth)).toBeUndefined()
+    nextStep()
+    const seventh = await post('/two-factor/verify-totp', { code: await codeFor(secret) }, { cookie })
+    expect(seventh.status).toBe(401)
+    expect((await seventh.json()).message).toBe(SIGN_IN_EXPIRED)
     await owner`update auth_two_factors set failed_verification_count = 0, locked_until = null where user_id = ${await idOf(d('jason.wong'))}`
   })
 
@@ -408,6 +417,51 @@ describe('sign-in with two-step on (done when 1, 2, 3, 7)', () => {
     expect(res.status).toBe(429)
     expect((await res.json()).message).toBe(TOO_MANY_ATTEMPTS)
     await owner`update auth_two_factors set failed_verification_count = 0, locked_until = null where user_id = ${await idOf(d('jason.wong'))}`
+  })
+})
+
+describe('accepting an invite goes straight on to setup (done when 4; review finding 1)', () => {
+  const dept = () => owner`select id from departments where name = 'Finance'`.then((r) => r[0].id as string)
+  async function invite(email: string) {
+    mail.sent.length = 0
+    const siti = await idOf(d('siti.aminah'))
+    await inviteUser(database, siti, { name: 'New Person', email, departmentId: await dept(), managerId: null, roles: [] }, { mailer: mail.mailer, baseURL: BASE })
+    return /token=([A-Za-z0-9_-]+)/.exec(mail.sent[0].text)![1]
+  }
+  const headers = (ip: string) => new Headers({ origin: BASE, 'x-real-ip': ip })
+
+  it('signs the person in: the session cookie comes back, and that session may only set up two-step', async () => {
+    const token = await invite(d('new.invitee'))
+    const result = await acceptInviteAndSignIn(database, auth, { token, password: PASSWORD }, { secret: SECRET, ip: '10.7.0.1' }, headers('10.7.0.1'))
+    expect(result).toMatchObject({ email: d('new.invitee'), signedIn: true })
+    const cookie = result.cookies.map((c) => c.split(';')[0]).join('; ')
+    expect(cookie).toMatch(/abms\.session_token=/)
+    const found = await signedIn(cookie)
+    expect(found?.user.email).toBe(d('new.invitee'))
+    expect(found!.user.twoFactorEnabled).toBe(false)
+    expect(() => requireTwoFactorOn(found!.user)).toThrow(TwoFactorSetupRequiredError)
+    const signIns = await eventsOf(found!.user.id, 'sign_in')
+    expect(signIns.at(-1)!.after).toEqual({ method: 'password', remember_me: false, two_factor: 'setup_required' })
+    // And it carries on into setup.
+    const secret = secretFrom((await startSetup(database, found!.user, deps())).manualKey)
+    await finishSetup(database, found!.user, found!.sessionId, { code: await codeFor(secret) }, deps())
+    expect((await loadCurrentUser(database, found!.user.id))!.twoFactorEnabled).toBe(true)
+  })
+
+  it('a refused sign-in (rate limit) still makes the account, with signedIn false and no cookie', async () => {
+    const token = await invite(d('limited.invitee'))
+    // Use up the per-email sign-in limit first.
+    for (let i = 0; i < 10; i++) await post('/sign-in/email', { email: d('limited.invitee'), password: 'wrong password here' })
+    const result = await acceptInviteAndSignIn(database, auth, { token, password: PASSWORD }, { secret: SECRET, ip: '10.7.0.2' }, headers('10.7.0.2'))
+    expect(result).toEqual({ email: d('limited.invitee'), signedIn: false, cookies: [] })
+    const [{ n }] = await owner`select count(*)::int as n from auth_accounts a join users u on u.id = a.user_id where u.email = ${d('limited.invitee')}`
+    expect(n).toBe(1)
+    expect(await sessionsOf(d('limited.invitee'))).toHaveLength(0)
+  })
+
+  it('a link that doesn\'t work signs nobody in', async () => {
+    const err = await refusal(acceptInviteAndSignIn(database, auth, { token: 'x'.repeat(43), password: PASSWORD }, { secret: SECRET, ip: '10.7.0.3' }, headers('10.7.0.3')))
+    expect(err).toBeInstanceOf(UserError)
   })
 })
 

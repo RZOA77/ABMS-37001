@@ -57,7 +57,8 @@ interrupted). They are the four recommended options:
 
 ## Done when
 1. A person with two-step on who enters the right password gets no session until they enter a valid code;
-   a wrong code is refused with one message, rate-limited and audited; after 5 wrong codes the challenge ends.
+   a wrong code is refused with one message, rate-limited and audited (a refusal by the rate limit itself is not
+   audited: review nit 6); after 5 wrong codes the challenge ends.
 2. The second-step challenge expires after 10 minutes, works once, and can't be used for a different person.
 3. A code can't be used twice (replay within the same 30-second window is refused), even by two requests at once.
 4. Accepting an invite goes straight on to setting up the authenticator; finishing signs the person in.
@@ -89,6 +90,24 @@ Step 1 → Step 2 → their home.
 - **The guard trigger checks "in use" on UPDATE only**: the INSERT half of an upsert fires BEFORE INSERT for a row
   that then conflicts.
 
+## Carried forward to later tickets
+- **Next feature ticket (policies, ARCHITECTURE §11 step 2), and every one after:** `requireUser(db, id)` and
+  `loadCurrentUser()` don't check two-step; only `requireViewer()` does. Any new server function or route must start
+  with `requireViewer()`, and anything that takes a user id another way (a background job, a server route) must call
+  `requireTwoFactorOn()` too. Consider a test that every `*.functions.ts` handler starts with `requireViewer` (review
+  finding 4).
+- **Deploy (first deploy to Neon/Vercel):**
+  - Before go-live, have at least two admins with two-step on. An admin can't reset their own, so a sole admin who
+    loses their phone and backup codes can only be recovered by the database owner. Write the break-glass runbook:
+    as owner, turn `users.two_factor_enabled` off, clear that person's `auth_two_factors` row, delete their sessions,
+    and insert an `audit_events` row (`two_factor_reset`, actor null, `after: {by: 'database_owner', ticket: ...}`)
+    by hand (review finding 2).
+  - First setup is trust-on-first-use: whoever has a not-yet-enrolled person's password (or one of their sessions)
+    can enrol first. End every session at deploy (`DELETE FROM auth_sessions`, as owner), so nobody carries a session
+    from before into setup, and tell staff to set up two-step on their first sign-in (review finding 3).
+- **Notifications ticket:** email the person when two-step is turned on, changed or reset, so an enrolment they didn't
+  do is noticed (review finding 3).
+
 ## Not in this ticket
 - Change password and "Where you're signed in" on My profile (still mockup).
 - Microsoft sign-in (needs the pilot's Azure tenant).
@@ -102,3 +121,20 @@ Step 1 → Step 2 → their home.
 - On first deploy, everyone already signed in is sent to set up two-step on their next page load.
 - `npm audit` reports moderate/critical advisories in dev tooling (vitest, esbuild, tinypool); none are in packages
   this ticket added (`qrcode`, `@better-auth/utils`, which better-auth already used and is now pinned directly).
+
+## Review (different-model review, ARCHITECTURE §10)
+`ticket-reviewer` agent (`.claude/agents/ticket-reviewer.md`, Sonnet), loop as in `CLAUDE.md`.
+
+**Round 1** (`af6417c`): CHANGES NEEDED. 0 blocker, 1 should-fix, 3 carry-forward, 4 nits. All checks passed
+(186 tests, build, tsc, db:check); no secret in the browser bundle.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | `acceptInviteFn`'s sign-in after accepting (cookie forwarding, `signedIn`, swallowed refusal) was untested; done when 4 rested on the manual browser run | should-fix | **Fixed.** Moved into `acceptInviteAndSignIn()` (`src/server/invite-sign-in.ts`); the server function only forwards its cookies. Tests: the cookie signs the person in with a setup-only session and a `sign_in` event with `two_factor: setup_required`, then setup completes; a rate-limited sign-in still makes the account with `signedIn: false` and no cookie; a bad link signs nobody in. `signedIn` now means a session cookie actually came back. |
+| 2 | A sole admin who loses phone and backup codes can't be recovered in the app | carry-forward | **Carried forward to deploy:** two admins before go-live, and a written break-glass runbook (above). |
+| 3 | First enrolment is trust-on-first-use; a pre-deploy session could enrol | carry-forward | **Carried forward to deploy** (end all sessions at deploy) **and the notifications ticket** (email on enable/change/reset). |
+| 4 | `requireUser(db, id)` doesn't enforce two-step; only `requireViewer()` does | carry-forward | **Carried forward to the next feature ticket and every one after** (above). |
+| 5 | The "5 wrong codes" test accepted either of two messages and any 4xx | nit | **Fixed.** Asserts the 6th try is 400 `TOO_MANY_WRONG_CODES` with no session cookie, and the 7th is 401 `SIGN_IN_EXPIRED` (the challenge is gone). |
+| 6 | A code attempt refused by the rate limit isn't audited | nit | **Answered.** Deliberate, as for ticket 03's password limits: once limited, every further request would add a row, so an attacker could flood the trail. The wrong codes that led to the limit are each audited. Done when 1 now says so. |
+| 7 | A right code's step is used up before Better Auth's own checks; if Better Auth then refuses (lockout, a reset racing), the person waits for the next code | nit | **Answered.** Accepted: taking the step first is what makes two requests with the same code safe, and the cost is at most 30 seconds in a case that is already a refusal. |
+| 8 | If the response after setup is lost, the backup codes are never seen | nit | **Answered.** Two-step is on, so the person signs in with their app and uses My profile → "Use a new phone" (with the same phone), which issues a fresh set. Showing remaining codes / new codes on their own stays out of scope (decision 4). |

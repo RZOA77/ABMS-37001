@@ -10,9 +10,10 @@ import { createServerFn } from '@tanstack/react-start'
 import { appendResponseHeader, getRequest, setResponseStatus } from '@tanstack/react-start/server'
 import { APIError } from 'better-auth/api'
 import { auth } from './auth'
+import { acceptInviteAndSignIn } from './invite-sign-in'
 import { db } from './db/client'
 import { authEnv } from './env'
-import { describeError, NotFoundError, toErrorResponse, TwoFactorSetupRequiredError, UnauthenticatedError, UserError, type ErrorBody } from './errors'
+import { NotFoundError, toErrorResponse, TwoFactorSetupRequiredError, UnauthenticatedError, UserError, type ErrorBody } from './errors'
 import { mailerFor } from './mail'
 import { clientIp } from './rate-limit'
 import * as people from './users'
@@ -128,32 +129,13 @@ export const getInviteFn = createServerFn({ method: 'POST' })
   .validator(passThrough)
   .handler(({ data }) => act(async () => ({ invite: await people.getInvite(db(), data, inviteRequest()) })))
 
-/**
- * Accept, then sign straight in, so the person goes on to set up two-step sign-in (ticket 05,
- * AcceptInvite mockup "Step 2 of 2"). The sign-in is an ordinary one through Better Auth, with
- * its rate limits and audit event; the session it makes can only set two-step up. If it is
- * refused (for example by a rate limit), the account is still made: `signedIn` is false and the
- * page sends them to sign in, which leads to the same setup.
- */
+/** Accept, then sign straight in (src/server/invite-sign-in.ts), forwarding the session cookie. */
 export const acceptInviteFn = createServerFn({ method: 'POST' })
   .validator(passThrough)
   .handler(({ data }) =>
     act(async () => {
-      const accepted = await people.acceptInvite(db(), data, inviteRequest())
-      const password = (data as { password?: unknown }).password
-      let signedIn = false
-      try {
-        const { headers } = await auth().api.signInEmail({
-          body: { email: accepted.email, password: String(password), rememberMe: false },
-          headers: getRequest().headers,
-          returnHeaders: true,
-        })
-        for (const cookie of headers.getSetCookie()) appendResponseHeader('set-cookie', cookie)
-        signedIn = true
-      } catch (err) {
-        // The account is made either way; they sign in by hand instead.
-        if (!(err instanceof APIError)) console.error(`[users] sign-in after accepting an invite failed ${describeError(err)}`)
-      }
-      return { ...accepted, signedIn }
+      const { email, signedIn, cookies } = await acceptInviteAndSignIn(db(), auth(), data, inviteRequest(), getRequest().headers)
+      for (const cookie of cookies) appendResponseHeader('set-cookie', cookie)
+      return { email, signedIn }
     }),
   )
