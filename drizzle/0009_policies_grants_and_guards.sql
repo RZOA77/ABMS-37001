@@ -53,7 +53,9 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
-  IF string_to_array(NEW.version_no, '.')::int[] <= string_to_array(latest.version_no, '.')::int[] THEN
+  -- Padded to three parts, so "2" and "2.0" compare equal, as in the app (review nit 3).
+  IF (string_to_array(NEW.version_no, '.')::int[] || ARRAY[0, 0, 0])[1:3]
+     <= (string_to_array(latest.version_no, '.')::int[] || ARRAY[0, 0, 0])[1:3] THEN
     RAISE EXCEPTION 'version % is not after %', NEW.version_no, latest.version_no
       USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'policy_versions_number_goes_up';
   END IF;

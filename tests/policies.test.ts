@@ -19,6 +19,7 @@ import {
   listPolicies,
   listPolicyAdmin,
   openVersionFile,
+  publishFromRequest,
   publishVersion,
 } from '../src/server/policies'
 import { LIMITS, rateKey } from '../src/server/rate-limit'
@@ -245,7 +246,7 @@ describe('reading and acknowledging (done when 2). Leaves: Aisyah has acknowledg
     expect(rows[0].policy_version_id).toBe(abc.versionId)
     const [e] = await events(rows[0].id)
     expect(e).toMatchObject({ actor_id: id['aisyah.rahman'], entity_type: 'acknowledgement', action: 'acknowledge' })
-    expect(e.after).toMatchObject({ userId: id['aisyah.rahman'], policyVersionId: abc.versionId, versionNo: '3.0' })
+    expect(e.after).toMatchObject({ userId: id['aisyah.rahman'], name: 'Aisyah Rahman', policyVersionId: abc.versionId, versionNo: '3.0' })
 
     const detail = await getPolicy(db, id['aisyah.rahman'], abc.policyId)
     expect(detail.acknowledgedAt).toEqual(first.acknowledgedAt)
@@ -361,6 +362,53 @@ describe('for declarations (ticket 06)', () => {
   })
 })
 
+describe('the upload route (review finding 1)', () => {
+  const form = (over: Record<string, string> = {}) => {
+    const f = new FormData()
+    const fields = { policyId: abc.policyId, versionNo: '4.1', effectiveFrom: '2027-01-01', summary: 'Typo fixes.', ...over }
+    for (const [k, v] of Object.entries(fields)) f.set(k, v)
+    f.set('file', new Blob([pdf('4.1 via route')], { type: 'application/pdf' }), 'p.pdf')
+    return f
+  }
+  const post = (body: BodyInit) => new Request('http://localhost:3000/api/policies/publish', { method: 'POST', body })
+
+  it('refuses anyone but compliance with 404 before reading a byte of the body', async () => {
+    for (const who of ['jason.wong', 'hafiz.ismail', 'siti.aminah']) {
+      const request = post(new Blob(['not even a form']))
+      expect(await refusal(publishFromRequest(db, id[who], request, deps())), who).toBeInstanceOf(NotFoundError)
+      expect(request.bodyUsed, who).toBe(false)
+    }
+  })
+
+  it('stops reading a body with no Content-Length once it passes the limit', async () => {
+    let sent = 0
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1024 * 1024
+        controller.enqueue(new Uint8Array(1024 * 1024))
+      },
+    })
+    const request = new Request('http://localhost:3000/api/policies/publish', {
+      method: 'POST',
+      body: endless,
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+      duplex: 'half',
+    } as RequestInit)
+    expect(request.headers.get('content-length')).toBeNull()
+    const err = (await refusal(publishFromRequest(db, id['priya.nair'], request, deps()))) as UserError
+    expect(err.message).toMatch(/too large/)
+    expect(sent).toBeLessThan(8 * 1024 * 1024)
+  })
+
+  it('publishes from a real multipart request', async () => {
+    const before = store.files.size
+    const r = await publishFromRequest(db, id['priya.nair'], post(form({ requiresAck: 'on' })), deps())
+    expect(store.files.size).toBe(before + 1)
+    const [v] = await owner`select version_no, requires_ack from policy_versions where id = ${r.versionId}`
+    expect(v).toEqual({ version_no: '4.1', requires_ack: true })
+  })
+})
+
 describe('database guards, for the app and the owner', () => {
   it('versions and acknowledgements cannot be changed or removed, even by the owner', async () => {
     for (const conn of [client, owner]) {
@@ -381,8 +429,11 @@ describe('database guards, for the app and the owner', () => {
     const insert = (no: string, eff: string, ack = true) => (tx: postgres.TransactionSql) =>
       tx`insert into policy_versions (policy_id, version_no, effective_from, summary, requires_ack, file_key, file_sha256, file_bytes, published_by)
          values (${abc.policyId}, ${no}, ${eff}, 's', ${ack}, ${'policy-versions/' + crypto.randomUUID() + '.pdf'}, ${'a'.repeat(64)}, 1, ${id['priya.nair']})`
+    // The latest is 4.1 (from the upload route test).
     expect(await attempt(client, insert('3.9', '2027-01-01'))).toBe('policy_versions_number_goes_up')
-    expect(await attempt(client, insert('4.1', '2026-12-31'))).toBe('policy_versions_effective_goes_forward')
-    expect(await attempt(client, insert('4.1', '2027-01-01', false))).toBe('OK')
+    // "4.1" and "4.1.0" are the same version (review nit 3).
+    expect(await attempt(client, insert('4.1.0', '2027-01-01'))).toBe('policy_versions_number_goes_up')
+    expect(await attempt(client, insert('4.2', '2026-12-31'))).toBe('policy_versions_effective_goes_forward')
+    expect(await attempt(client, insert('4.2', '2027-01-01', false))).toBe('OK')
   })
 })

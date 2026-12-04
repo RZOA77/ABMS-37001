@@ -16,7 +16,7 @@ import { audited, type Tx } from './audit'
 import type { Db } from './db/client'
 import { acknowledgements, policies, policyVersions } from './db/schema'
 import { NotFoundError, parseInput, UserError } from './errors'
-import { type FileStore, newFileKey, sha256Hex } from './files'
+import { type FileStore, MAX_UPLOAD_REQUEST_BYTES, newFileKey, readLimitedForm, readPdfUpload, sha256Hex } from './files'
 import { hit, LIMITS, rateKey } from './rate-limit'
 import { constraintOf } from './users'
 
@@ -163,7 +163,8 @@ export async function acknowledgePolicy(database: Db, viewerId: unknown, input: 
         entityType: 'acknowledgement',
         entityId: row.id,
         action: 'acknowledge',
-        after: { userId: viewer.id, policyId: version.policyId, policyVersionId: versionId, versionNo: version.versionNo },
+        // The name as it was, so the trail still says who even if the name is later corrected (review finding 2).
+        after: { userId: viewer.id, name: viewer.name, policyId: version.policyId, policyVersionId: versionId, versionNo: version.versionNo },
       })
       return { acknowledgedAt: row.acknowledgedAt, alreadyAcknowledged: false }
     })
@@ -309,6 +310,32 @@ export async function publishVersion(
   }
 }
 
+/**
+ * The upload route's work (src/routes/api/policies/publish.ts): the role check first, before a
+ * byte of the body is read (review finding 1), then the size-limited form, then publishVersion.
+ */
+export async function publishFromRequest(database: Db, viewerId: unknown, request: Request, deps: PublishDeps) {
+  const viewer = await requireUser(database, viewerId)
+  requireRole(viewer, 'compliance_officer')
+  const form = await readLimitedForm(request, MAX_UPLOAD_REQUEST_BYTES)
+  const field = (name: string) => {
+    const v = form.get(name)
+    return typeof v === 'string' ? v : undefined
+  }
+  const policyId = field('policyId')
+  const input = {
+    policyId: policyId ? policyId : null,
+    title: field('title'),
+    coversDeclarations: field('coversDeclarations') === 'on',
+    versionNo: field('versionNo'),
+    effectiveFrom: field('effectiveFrom'),
+    summary: field('summary'),
+    requiresAck: field('requiresAck') === 'on',
+  }
+  const pdf = await readPdfUpload(form.get('file'))
+  return publishVersion(database, viewer, input, pdf, deps)
+}
+
 /** -1, 0 or 1, comparing "2.1" and "2.10" as numbers part by part ("2" equals "2.0"). */
 export function compareVersions(a: string, b: string) {
   const pa = a.split('.').map(Number)
@@ -446,6 +473,9 @@ export async function getAckReport(database: Db, viewerId: unknown, policyId: un
   }
 }
 
+// Someone with several of these roles gets the first match: compliance's full view, then top
+// management's organisation-wide counts, then a line manager's team (review nit 4: a top manager
+// who also manages people sees the whole organisation here; their team view is on their home, ticket 12).
 function reportScope(viewer: CurrentUser): { team: boolean; names: boolean } {
   if (hasRole(viewer, 'compliance_officer')) return { team: false, names: true }
   if (hasRole(viewer, 'top_management')) return { team: false, names: false }

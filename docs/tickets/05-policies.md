@@ -44,6 +44,8 @@ each declaration.
   because Chrome's viewer refuses sandboxed documents; other file types get one.
 - People invited but not yet signed in count as "hasn't acknowledged": they are active accounts.
 - No sample policies are seeded: the seed has no file store. Publish one from `/policies/manage` locally.
+- **Effective dates in the past are allowed on purpose** (review nit 5): when ABMS is set up, compliance records the
+  policies already in force, with their real dates. A new version still can't be dated before the current one.
 
 ## Carried forward to later tickets
 - **Ticket 06:** use `declarationsPolicyInForce()` to snapshot the procedure version with each declaration.
@@ -53,3 +55,5 @@ each declaration.
 - **Deploy:** choose the bucket (R2 or S3 ap-southeast-1) and add a `FileStore` for it; until then a deployed app
   can't publish policies. Uploads are limited to 4 MB to fit Vercel's request body limit.
 - **Two-step sign-in:** moved to a later ticket (above).
+- **Evidence pack** (review finding 2): list acknowledgements by people deactivated since, too (the management
+  report counts active people only, by design). The acknowledgement's audit event keeps the name as it was then.

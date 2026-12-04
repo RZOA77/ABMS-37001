@@ -126,6 +126,45 @@ export function fileStore(): FileStore {
 /** Under Vercel's 4.5 MB request body limit, with room for the form fields. */
 export const MAX_PDF_BYTES = 4 * 1024 * 1024
 
+/**
+ * The request's multipart form, refused once more than `maxBytes` have arrived. Counts the bytes
+ * as they come, so a chunked request with no Content-Length can't make the server buffer more
+ * (review finding 1). Call only after the access check.
+ */
+export async function readLimitedForm(request: Request, maxBytes: number): Promise<FormData> {
+  const tooLarge = () => new UserError('The upload is too large. The limit is 4 MB.')
+  const declared = Number(request.headers.get('content-length') ?? '0')
+  if (declared > maxBytes) throw tooLarge()
+  if (!request.body) throw new UserError('Send the form with its file attached.')
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  const body = new Uint8Array(total)
+  let at = 0
+  for (const c of chunks) {
+    body.set(c, at)
+    at += c.byteLength
+  }
+  try {
+    return await new Response(body, { headers: { 'content-type': request.headers.get('content-type') ?? '' } }).formData()
+  } catch {
+    throw new UserError('Send the form with its file attached.')
+  }
+}
+
+/** The whole request may be this big: the file plus room for the form fields. */
+export const MAX_UPLOAD_REQUEST_BYTES = MAX_PDF_BYTES + 64 * 1024
+
 /** Bytes of an uploaded PDF, or a UserError saying what is wrong with it. */
 export async function readPdfUpload(file: unknown): Promise<Uint8Array> {
   if (!(file instanceof Blob) || file.size === 0) throw new UserError('Attach the policy as a PDF.')
